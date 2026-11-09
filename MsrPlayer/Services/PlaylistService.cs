@@ -8,18 +8,28 @@ namespace MsrPlayer.Services;
 
 public class PlaylistService : IPlaylistStore
 {
-    private static readonly string PlaylistPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer", "playlist.json");
+    private readonly string _playlistPath;
+
+    public PlaylistService()
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer", "playlist.json"))
+    {
+    }
+
+    public PlaylistService(string playlistPath)
+    {
+        _playlistPath = playlistPath;
+    }
 
     public List<PlaylistItem> Load()
     {
         try
         {
-            if (!File.Exists(PlaylistPath))
+            if (!File.Exists(_playlistPath))
             {
                 return new List<PlaylistItem>();
             }
 
-            var json = File.ReadAllText(PlaylistPath);
+            var json = File.ReadAllText(_playlistPath);
             var items = JsonSerializer.Deserialize<List<PlaylistItem>>(json) ?? new List<PlaylistItem>();
 
             // Legacy entries predate multi-source support; they all belong to
@@ -44,14 +54,14 @@ public class PlaylistService : IPlaylistStore
     {
         try
         {
-            var directory = Path.GetDirectoryName(PlaylistPath);
+            var directory = Path.GetDirectoryName(_playlistPath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
             var json = JsonSerializer.Serialize(playlist, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(PlaylistPath, json);
+            File.WriteAllText(_playlistPath, json);
         }
         catch
         {

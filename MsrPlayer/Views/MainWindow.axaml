@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MsrPlayer.ViewModels"
         xmlns:svc="using:MsrPlayer.Services"
+        xmlns:models="using:MsrPlayer.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="550"
@@ -354,8 +355,22 @@
                     </Border>
                 </Grid>
 
+                <!-- Queue / playlists switcher: custom buttons instead of a TabControl,
+                     because the Fluent TabItem hover brushes do not fit the dark theme -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+                    <Button Classes="tabBtn"
+                            Classes.active="{Binding IsQueueTabActive}"
+                            Command="{Binding ShowQueueTabCommand}"
+                            Content="{Binding QueueTabTitle}"/>
+                    <Button Classes="tabBtn"
+                            Classes.active="{Binding IsLibraryTabActive}"
+                            Command="{Binding ShowLibraryTabCommand}"
+                            Content="{Binding LibraryTabTitle}"/>
+                </StackPanel>
+
+                <Panel>
                 <!-- Playlist -->
-                <ScrollViewer>
+                <ScrollViewer IsVisible="{Binding IsQueueTabActive}">
                     <ItemsControl ItemsSource="{Binding Playlist}" x:Name="PlaylistCtrl">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -425,12 +440,109 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+
+                        <Grid IsVisible="{Binding IsLibraryTabActive}" RowDefinitions="Auto,120,Auto,*,Auto">
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6">
+                                <Button Classes="modeBtn" Height="26"
+                                        Command="{Binding PlaylistLibrary.CreatePlaylistCommand}"
+                                        Content="{Binding LibraryNewText}"/>
+                                <Button Classes="modeBtn" Height="26"
+                                        Command="{Binding PlaylistLibrary.DeleteSelectedPlaylistCommand}"
+                                        Content="{Binding LibraryDeleteText}"/>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Margin="0,6,0,0"
+                                       Text="{Binding LibraryEmptyText}"
+                                       Foreground="#606060" FontSize="11" TextWrapping="Wrap"
+                                       IsVisible="{Binding !PlaylistLibrary.HasPlaylists}"/>
+
+                            <ListBox Grid.Row="1" Margin="0,6,0,0"
+                                     ItemsSource="{Binding PlaylistLibrary.Playlists}"
+                                     SelectedItem="{Binding PlaylistLibrary.SelectedPlaylist, Mode=TwoWay}"
+                                     IsVisible="{Binding PlaylistLibrary.HasPlaylists}"
+                                     Background="#1e1e1e" BorderThickness="0" CornerRadius="6">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:MusicPlaylist">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" Foreground="#e0e0e0"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBox Grid.Row="2" Margin="0,8,0,0"
+                                     FontSize="13"
+                                     Text="{Binding PlaylistLibrary.SelectedPlaylist.Name, Mode=TwoWay}"
+                                     IsVisible="{Binding PlaylistLibrary.HasSelection}"
+                                     Background="#1e1e1e" BorderBrush="#2a2a2a" BorderThickness="1"
+                                     Foreground="#e0e0e0" Padding="8,5"/>
+
+                            <DockPanel Grid.Row="3" Margin="0,8,0,0" IsVisible="{Binding PlaylistLibrary.HasSelection}">
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding LibraryHintText}"
+                                           Foreground="#606060" FontSize="11" Margin="0,0,0,4"/>
+                                <ScrollViewer>
+                                    <ItemsControl ItemsSource="{Binding PlaylistLibrary.SelectedPlaylist.Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:PlaylistItem">
+                                                <Border Padding="8,5" CornerRadius="4" Classes="listItem"
+                                                        DoubleTapped="OnLibraryItemDoubleTapped">
+                                                    <Grid ColumnDefinitions="*, Auto" VerticalAlignment="Center">
+                                                        <TextBlock Grid.Column="0" Text="{Binding Name}"
+                                                                   Foreground="#e0e0e0" FontSize="13" VerticalAlignment="Center"/>
+                                                        <Border Grid.Column="1" Width="20" Height="20"
+                                                                Background="#404040" CornerRadius="10"
+                                                                Tapped="OnLibraryRemoveButtonTapped" Cursor="Hand" Opacity="0.6">
+                                                            <TextBlock Text="×" Foreground="#e0e0e0" FontWeight="Bold"
+                                                                       FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+
+                            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0"
+                                        IsVisible="{Binding PlaylistLibrary.HasSelection}">
+                                <Button Classes="modeBtn" Height="26"
+                                        Command="{Binding PlaylistLibrary.LoadSelectedToQueueCommand}"
+                                        Content="{Binding LibraryLoadToQueueText}"/>
+                                <Button Classes="modeBtn" Height="26"
+                                        Command="{Binding AddCurrentToPlaylistCommand}"
+                                        Content="{Binding LibraryAddCurrentText}"/>
+                            </StackPanel>
+                        </Grid>
+                </Panel>
             </DockPanel>
         </Border>
         </Grid>
     </Grid>
 
     <Window.Styles>
+        <!-- Queue / playlists tab buttons -->
+        <Style Selector="Button.tabBtn">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#a0a0a0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.tabBtn:pointerover">
+            <Setter Property="Foreground" Value="#e0e0e0"/>
+        </Style>
+        <Style Selector="Button.tabBtn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#252525"/>
+        </Style>
+        <Style Selector="Button.tabBtn.active">
+            <Setter Property="Foreground" Value="#1DB954"/>
+            <Setter Property="Background" Value="#1a1a1a"/>
+        </Style>
+        <Style Selector="Button.tabBtn.active:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#1a1a1a"/>
+        </Style>
+
         <!-- Control button styles -->
         <Style Selector="Button.ctrlBtn">
             <Setter Property="Background" Value="#3a3a3a"/>

@@ -198,6 +198,27 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnLibraryItemDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Border border && border.DataContext is PlaylistItem item)
+        {
+            if (DataContext is MainWindowViewModel vm)
+            {
+                vm.PlayLibraryItem(item);
+            }
+        }
+    }
+
+    private void OnLibraryRemoveButtonTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Border removeButton
+            && removeButton.FindAncestorOfType<Border>()?.DataContext is PlaylistItem item
+            && DataContext is MainWindowViewModel vm)
+        {
+            vm.RemoveLibraryItem(item);
+        }
+    }
+
     private async void OnCacheSettingsTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is MainWindowViewModel vm)

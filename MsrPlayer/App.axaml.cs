@@ -40,6 +40,7 @@ public partial class App : Application
         services.AddSingleton<IAudioPlayer, NAudioPlayer>();
         services.AddSingleton<ICacheStore, CacheService>();
         services.AddSingleton<IPlaylistStore, PlaylistService>();
+        services.AddSingleton<IPlaylistLibraryStore, PlaylistLibraryService>();
         services.AddSingleton<IConfigStore, ConfigService>();
         services.AddSingleton<LyricService>();
         services.AddSingleton<UpdateService>();

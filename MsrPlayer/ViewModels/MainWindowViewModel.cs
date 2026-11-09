@@ -100,6 +100,15 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Lyrics panel state: rendered rows and the highlighted line.</summary>
     public LyricsViewModel Lyrics { get; }
 
+    /// <summary>User playlists (separate from the playback queue).</summary>
+    public PlaylistLibraryViewModel PlaylistLibrary { get; }
+
+    /// <summary>True while the queue panel is shown in the right column.</summary>
+    [ObservableProperty]
+    private bool _isQueueTabActive = true;
+
+    public bool IsLibraryTabActive => !IsQueueTabActive;
+
     #region Localized UI text properties
 
     public string SongListTitle => _localizationService["Common_SongList"];
@@ -119,6 +128,22 @@ public partial class MainWindowViewModel : ViewModelBase
     public string LanguageButtonText => _localizationService["Common_LanguageButton"];
 
     public string SelectCacheDirectoryTitle => _localizationService["Common_SelectCacheDirectory"];
+
+    public string QueueTabTitle => _localizationService["Common_Queue"];
+
+    public string LibraryTabTitle => _localizationService["Common_Library"];
+
+    public string LibraryNewText => _localizationService["Library_New"];
+
+    public string LibraryDeleteText => _localizationService["Library_Delete"];
+
+    public string LibraryLoadToQueueText => _localizationService["Library_LoadToQueue"];
+
+    public string LibraryAddCurrentText => _localizationService["Library_AddCurrent"];
+
+    public string LibraryEmptyText => _localizationService["Library_Empty"];
+
+    public string LibraryHintText => _localizationService["Library_Hint"];
 
     #endregion
 
@@ -153,6 +178,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IConfigStore configService,
         LyricService lyricService,
         ICacheStore cacheService,
+        IPlaylistLibraryStore playlistLibraryStore,
         UpdateService updateService,
         ILocalizationService localizationService)
     {
@@ -172,6 +198,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _updateService = updateService;
         _localizationService = localizationService;
         Lyrics = new LyricsViewModel(lyricService);
+
+        PlaylistLibrary = new PlaylistLibraryViewModel(playlistLibraryStore, localizationService);
+        PlaylistLibrary.LoadToQueueRequested += (_, playlist) => LoadPlaylistToQueue(playlist);
+        PlaylistLibrary.PlayRequested += (_, item) => PlayPlaylistItem(item);
 
         _config = _configService.Load();
         _volume = _config.Volume;
@@ -214,6 +244,14 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(PlaylistHint));
         OnPropertyChanged(nameof(LanguageButtonText));
         OnPropertyChanged(nameof(SelectCacheDirectoryTitle));
+        OnPropertyChanged(nameof(QueueTabTitle));
+        OnPropertyChanged(nameof(LibraryTabTitle));
+        OnPropertyChanged(nameof(LibraryNewText));
+        OnPropertyChanged(nameof(LibraryDeleteText));
+        OnPropertyChanged(nameof(LibraryLoadToQueueText));
+        OnPropertyChanged(nameof(LibraryAddCurrentText));
+        OnPropertyChanged(nameof(LibraryEmptyText));
+        OnPropertyChanged(nameof(LibraryHintText));
 
         // Refresh the update banner too, but never while a download is running:
         // that view is owned by the download progress flow.
@@ -243,6 +281,11 @@ public partial class MainWindowViewModel : ViewModelBase
         // source" state caused by a query typed for the previous source.
         SearchText = string.Empty;
         _ = LoadSourceAsync(value);
+    }
+
+    partial void OnIsQueueTabActiveChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsLibraryTabActive));
     }
 
     [RelayCommand]
@@ -313,6 +356,18 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ToggleCacheMode()
     {
         EnableCache = !EnableCache;
+    }
+
+    [RelayCommand]
+    private void ShowQueueTab()
+    {
+        IsQueueTabActive = true;
+    }
+
+    [RelayCommand]
+    private void ShowLibraryTab()
+    {
+        IsQueueTabActive = false;
     }
 
     public void SetCacheDirectory(string path)
@@ -653,6 +708,87 @@ public partial class MainWindowViewModel : ViewModelBase
         Playlist.Add(newItem);
         SavePlaylist();
         StatusText = _localizationService.Format("Status_AddedToPlaylist", song.Name, Playlist.Count);
+    }
+
+    /// <summary>
+    /// Adds the currently playing song to the selected library playlist.
+    /// </summary>
+    [RelayCommand]
+    private void AddCurrentToPlaylist()
+    {
+        if (CurrentIndex < 0 || CurrentIndex >= Playlist.Count)
+        {
+            StatusText = _localizationService["Status_NoSongPlaying"];
+            return;
+        }
+
+        if (PlaylistLibrary.SelectedPlaylist == null)
+        {
+            StatusText = _localizationService["Status_NoPlaylistSelected"];
+            return;
+        }
+
+        var item = Playlist[CurrentIndex];
+        StatusText = PlaylistLibrary.AddItem(item)
+            ? _localizationService.Format("Status_AddedToLibrary", item.Name)
+            : _localizationService.Format("Status_AlreadyInLibrary", item.Name);
+    }
+
+    /// <summary>Plays a song from a library playlist (added to the queue if missing).</summary>
+    public void PlayLibraryItem(PlaylistItem item)
+    {
+        PlayPlaylistItem(item);
+    }
+
+    /// <summary>Removes a song from the selected library playlist.</summary>
+    public void RemoveLibraryItem(PlaylistItem item)
+    {
+        PlaylistLibrary.RemoveItem(item);
+    }
+
+    /// <summary>Replaces the playback queue with the items of a playlist.</summary>
+    private void LoadPlaylistToQueue(MusicPlaylist playlist)
+    {
+        Playlist.Clear();
+
+        foreach (var item in playlist.Items)
+        {
+            Playlist.Add(new PlaylistItem
+            {
+                SourceId = string.IsNullOrEmpty(item.SourceId) ? MonsterSirenSource.SourceId : item.SourceId,
+                Cid = item.Cid,
+                Name = item.Name,
+                Artist = item.Artist
+            });
+        }
+
+        CurrentIndex = -1;
+        CurrentSongName = string.Empty;
+        UpdatePlayingIndicator(-1);
+        UpdateCacheStatus();
+        SavePlaylist();
+        StatusText = _localizationService.Format("Status_LibraryLoaded", playlist.Name);
+    }
+
+    private void PlayPlaylistItem(PlaylistItem item)
+    {
+        var sourceId = string.IsNullOrEmpty(item.SourceId) ? MonsterSirenSource.SourceId : item.SourceId;
+        var queueItem = Playlist.FirstOrDefault(p => p.Cid == item.Cid && GetItemSourceId(p) == sourceId);
+
+        if (queueItem == null)
+        {
+            queueItem = new PlaylistItem
+            {
+                SourceId = sourceId,
+                Cid = item.Cid,
+                Name = item.Name,
+                Artist = item.Artist
+            };
+            Playlist.Add(queueItem);
+            SavePlaylist();
+        }
+
+        _ = PlaySongAtIndex(Playlist.IndexOf(queueItem));
     }
 
     private async Task<SongDetail?> GetSongDetailWithCache(IMusicSource source, string cid)

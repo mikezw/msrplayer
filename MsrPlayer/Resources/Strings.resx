@@ -53,6 +53,12 @@
   <data name="Common_LanguageButton" xml:space="preserve">
     <value>🌐 中文</value>
   </data>
+  <data name="Common_Queue" xml:space="preserve">
+    <value>Queue</value>
+  </data>
+  <data name="Common_Library" xml:space="preserve">
+    <value>Playlists</value>
+  </data>
 
   <!-- Player modes -->
   <data name="Player_LoopSequence" xml:space="preserve">
@@ -149,6 +155,47 @@
   </data>
   <data name="Status_SourceUnavailable" xml:space="preserve">
     <value>This song's source is unavailable</value>
+  </data>
+  <data name="Status_AddedToLibrary" xml:space="preserve">
+    <value>Added to playlist: {0}</value>
+  </data>
+  <data name="Status_AlreadyInLibrary" xml:space="preserve">
+    <value>Already in this playlist: {0}</value>
+  </data>
+  <data name="Status_LibraryLoaded" xml:space="preserve">
+    <value>Loaded "{0}" into the queue</value>
+  </data>
+  <data name="Status_NoSongPlaying" xml:space="preserve">
+    <value>No song is playing</value>
+  </data>
+  <data name="Status_NoPlaylistSelected" xml:space="preserve">
+    <value>Select a playlist first</value>
+  </data>
+
+  <!-- Playlist library -->
+  <data name="Library_New" xml:space="preserve">
+    <value>New playlist</value>
+  </data>
+  <data name="Library_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Library_LoadToQueue" xml:space="preserve">
+    <value>Load into queue</value>
+  </data>
+  <data name="Library_AddCurrent" xml:space="preserve">
+    <value>Add current song</value>
+  </data>
+  <data name="Library_DefaultName" xml:space="preserve">
+    <value>Playlist {0}</value>
+  </data>
+  <data name="Library_Favorites" xml:space="preserve">
+    <value>Favorites</value>
+  </data>
+  <data name="Library_Empty" xml:space="preserve">
+    <value>No playlists yet. Create one to start collecting songs.</value>
+  </data>
+  <data name="Library_Hint" xml:space="preserve">
+    <value>Double-click to play · × removes from playlist</value>
   </data>
 
   <!-- Update messages -->
