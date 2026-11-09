@@ -25,6 +25,7 @@ public class CacheService : ICacheStore
         {
             _cacheDirectory = value;
             EnsureCacheDirectories();
+            MigrateLegacyCacheIfNeeded();
         }
     }
 
@@ -91,17 +92,13 @@ public class CacheService : ICacheStore
     /// <summary>
     /// One-time migration from the pre-multi-source cache layout:
     /// "{cid}.{ext}" becomes "monster-siren_{cid}.{ext}", and the single
-    /// "songlist.json" becomes "songlist_monster-siren.json". The version marker
-    /// is written last, so a failed run retries on the next launch.
+    /// "songlist.json" becomes "songlist_monster-siren.json".
+    /// The rename is idempotent, so it runs on every directory change instead of
+    /// trusting the version marker: the cache directory is configurable, and a
+    /// directory can be added or restored after the marker was written.
     /// </summary>
     private void MigrateLegacyCacheIfNeeded()
     {
-        var versionPath = Path.Combine(CacheDirectory, CacheVersionFileName);
-        if (File.Exists(versionPath))
-        {
-            return;
-        }
-
         try
         {
             RenameLegacyFiles(AudioCachePath);
@@ -115,11 +112,15 @@ public class CacheService : ICacheStore
                 File.Move(legacySongList, migratedSongList);
             }
 
-            File.WriteAllText(versionPath, CacheVersion);
+            var versionPath = Path.Combine(CacheDirectory, CacheVersionFileName);
+            if (!File.Exists(versionPath))
+            {
+                File.WriteAllText(versionPath, CacheVersion);
+            }
         }
         catch
         {
-            // Leave the marker unwritten so the migration retries next launch.
+            // Retry on the next launch; the operation is idempotent.
         }
     }
 

@@ -89,4 +89,49 @@ public class CacheServiceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(songsDirectory, "monster-siren_1.json")));
         Assert.False(File.Exists(Path.Combine(songsDirectory, "monster-siren_monster-siren_1.json")));
     }
+
+    [Fact]
+    public void ChangingCacheDirectory_MigratesLegacyFilesInTheNewDirectory()
+    {
+        var otherDirectory = Path.Combine(Path.GetTempPath(), "msrplayer-tests-" + Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(otherDirectory, "songs"));
+            File.WriteAllText(Path.Combine(otherDirectory, "songs", "abc.json"), "{}");
+
+            var cache = new CacheService(_cacheDirectory);
+            cache.CacheDirectory = otherDirectory;
+
+            Assert.True(File.Exists(Path.Combine(otherDirectory, "songs", "monster-siren_abc.json")));
+            Assert.False(File.Exists(Path.Combine(otherDirectory, "songs", "abc.json")));
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(otherDirectory))
+                {
+                    Directory.Delete(otherDirectory, true);
+                }
+            }
+            catch
+            {
+                // Best effort cleanup of the temp directory.
+            }
+        }
+    }
+
+    [Fact]
+    public void Migration_StillRunsWhenVersionMarkerAlreadyExists()
+    {
+        var songsDirectory = Path.Combine(_cacheDirectory, "songs");
+        Directory.CreateDirectory(songsDirectory);
+        File.WriteAllText(Path.Combine(_cacheDirectory, "cache.version"), "1");
+        File.WriteAllText(Path.Combine(songsDirectory, "old.json"), "{}");
+
+        _ = new CacheService(_cacheDirectory);
+
+        Assert.True(File.Exists(Path.Combine(songsDirectory, "monster-siren_old.json")));
+    }
 }
