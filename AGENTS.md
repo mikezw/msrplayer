@@ -64,6 +64,7 @@ MsrPlayer/
 │
 ├── Program.cs                # 程序入口（含单实例保护）
 ├── SingleInstanceManager.cs  # 单实例检测与唤醒（Mutex + NamedPipe）
+├── App.axaml                 # 应用资源：主题调色板（ThemeDictionaries）
 └── App.axaml.cs              # 应用程序入口与依赖注入配置
 ```
 
@@ -165,11 +166,12 @@ services.AddSingleton<MainWindowViewModel>();
 
 ## UI设计规范
 
-### 主题色
-- 主色调: `#1DB954` (Spotify绿)
-- 背景色: `#121212` (深灰)
-- 次级背景: `#1e1e1e`
-- 文字色: `#e0e0e0` / `#a0a0a0`
+### 主题色与配色
+- 所有颜色定义在 `App.axaml` 的 `ThemeDictionaries`（`Dark` / `Light` 两套调色板），视图只引用 `{DynamicResource ...}` 语义键，**禁止在视图中硬编码颜色**；
+- 常用语义键：`AppBackground` / `SurfaceBackground` / `TextPrimary` / `TextSecondary` / `TextMuted` / `Accent` / `HoverBackground` / `ControlBorder` / `Danger`；
+- 深色主题主色 `#1DB954`；浅色主题主色 `#148a3e`（白底可读性）；
+- 主题模式 `AppTheme`（`System` / `Light` / `Dark`）存于 `config.json` 的 `Theme`，界面底部主题按钮循环切换；
+- 新增配色方案：`App.axaml` 增加 ThemeDictionary 变体 + `AppTheme` 加枚举值，视图无需改动。
 
 ### 列表项样式
 ```xml
@@ -178,8 +180,8 @@ Background="Transparent"
 BorderBrush="Transparent"
 
 <!-- 悬停状态 -->
-Background="#252525"
-BorderBrush="#1DB954"
+Background="{DynamicResource HoverBackground}"
+BorderBrush="{DynamicResource Accent}"
 ```
 
 ### 布局结构
@@ -199,7 +201,9 @@ BorderBrush="#1DB954"
   "Volume": 75.0,
   "PlayMode": 0,
   "CacheDirectory": "...",
-  "EnableCache": true
+  "EnableCache": true,
+  "Language": 0,
+  "Theme": 0
 }
 ```
 

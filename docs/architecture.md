@@ -176,7 +176,7 @@ UI 命令（PlayItem / Next / Prev / 播放结束事件）
 
 | 文件 | 内容 |
 |------|------|
-| `%APPDATA%\MsrPlayer\config.json` | 音量、播放模式、缓存目录、缓存开关、语言 |
+| `%APPDATA%\MsrPlayer\config.json` | 音量、播放模式、缓存目录、缓存开关、语言、主题 |
 | `%APPDATA%\MsrPlayer\playlist.json` | 播放队列（`SourceId + Cid + Name + Artist`，可跨源） |
 | `%APPDATA%\MsrPlayer\cache\*` | 见 §4 |
 
@@ -189,7 +189,41 @@ UI 命令（PlayItem / Next / Prev / 播放结束事件）
 - VM 侧模式：**只读属性**（如 `SongListTitle`）+ `RefreshLocalizedTexts()` 统一 `OnPropertyChanged`；
 - 新增文案步骤：两个 resx 加键 → VM 暴露属性（或直接 `_localizationService["Key"]`）→ 若需动态刷新，加入 `RefreshLocalizedTexts`。
 
-## 9. 启动与单实例
+## 9. 主题与配色
+
+### 9.1 单一来源
+
+所有 UI 颜色集中定义在 [App.axaml](../MsrPlayer/App.axaml) 的 `<ResourceDictionary.ThemeDictionaries>` 中（`Dark` / `Light` 两套调色板），
+视图（`MainWindow.axaml`）只引用语义键：
+
+```xml
+<Border Background="{DynamicResource SurfaceBackground}"/>
+<TextBlock Foreground="{DynamicResource TextPrimary}"/>
+```
+
+**禁止在视图中硬编码颜色**（`#RRGGBB` / `White`）；新增颜色必须先加入两套调色板再引用。
+
+### 9.2 语义键分组
+
+| 分组 | 键 | 用途 |
+|------|----|------|
+| 背景 | `AppBackground` / `SurfaceBackground` / `ElevatedBackground` / `HoverBackground` | 窗口、卡片、激活态、悬停 |
+| 控件 | `ControlBackground` / `ControlButtonBackground` / `ControlHoverBackground` / `ControlBorder` | 按钮、滑杆、边框 |
+| 文字 | `TextStrong` / `TextPrimary` / `TextSecondary` / `TextSecondaryMuted` / `TextMuted` / `TextDisabled` / `LyricForeground` / `ModeButtonForeground` / `CtrlButtonForeground` | 各级文字 |
+| 强调 | `Accent` / `AccentHover` / `AccentForeground` / `ProgressTrack` / `Danger` / `DisabledBackground` / `BadgeMutedBackground` | 品牌绿、危险态、禁用态 |
+| 横幅 | `BannerButtonBackground` / `BannerButtonHover` | 更新横幅按钮（两种主题下都保持深色） |
+
+- 深色主题主色 `#1db954`；浅色主题加深为 `#148a3e`，保证白底上的可读性；
+- 强调底色上的文字（播放按钮、播放中的行、NEW 角标）使用 `AccentForeground` 或黑色，两种主题下一致。
+
+### 9.3 主题选择与持久化
+
+- `AppTheme` 枚举：`System`（跟随系统）/ `Light` / `Dark`，存入 `config.json` 的 `Theme`；
+- 启动时由 `MainWindowViewModel.ApplyTheme()` 设置 `Application.Current.RequestedThemeVariant`；
+- 界面底部的主题按钮循环三态（🌓 跟随系统 → ☀ 浅色 → 🌙 深色），即时生效并保存；
+- 新增配色方案：在 `App.axaml` 增加一个 ThemeDictionary 变体（可基于既有变体派生），`AppTheme` 加枚举值并接入切换逻辑；视图无需改动。
+
+## 10. 启动与单实例
 
 ```
 Program.Main
@@ -205,7 +239,7 @@ Program.Main
 - 关闭窗口 = 隐藏到托盘（`Closing` 取消并 `Hide`）；真正退出走托盘 `Exit`；
 - 托盘菜单文本随语言切换刷新。
 
-## 10. 测试策略
+## 11. 测试策略
 
 - 框架：**xunit v3**（Avalonia.Headless.XUnit 12 依赖 v3）；
 - **XAML 冒烟测试**：headless 构造真实 `MainWindow`，拦截 "No precompiled XAML" 类回归；
@@ -214,14 +248,14 @@ Program.Main
 - IPC：Mutex 行为、管道唤醒回调；
 - 后续：引入 Fake 服务（`FakeMusicSource` / `FakeAudioPlayer`）做 ViewModel 级测试（切源、队列、歌词跟随）。
 
-## 11. 已知限制
+## 12. 已知限制
 
 1. **平台**：NAudio 仅 Windows，`MediaFoundationReader` 依赖 Media Foundation；
 2. **缓存写入非原子**（Phase 4 修复）；
 3. **更新版本比较**依赖程序集版本，需与 CI 的 `-p:Version` 保持一致；
 4. 自动更新仅在 Velopack 安装版可用（非安装版抛 `NotInstalledException`，已友好提示）。
 
-## 12. 与演进路线的关系
+## 13. 与演进路线的关系
 
 - **Phase 2**：歌词多行滚动 —— 复用 `LyricService`，新增歌词行展示与跟随；
 - **Phase 3**：歌单系统 —— `PlaylistItem` 已带 `SourceId`，歌单可直接复用复合身份；
