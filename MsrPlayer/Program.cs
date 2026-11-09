@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 using System;
 using Velopack;
 
@@ -34,6 +35,20 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            // Inter has no CJK glyphs, so Chinese text fell back to whatever the
+            // platform picked and mixed badly with the Latin text. Use the
+            // platform-native UI fonts instead: Segoe UI for Latin, Microsoft
+            // YaHei for CJK. Inter stays as the bundled cross-platform fallback.
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = OperatingSystem.IsWindows() ? "Segoe UI" : "Inter",
+                FontFallbacks = new[]
+                {
+                    new FontFallback { FontFamily = new FontFamily("Microsoft YaHei UI") },
+                    new FontFallback { FontFamily = new FontFamily("Microsoft YaHei") },
+                    new FontFallback { FontFamily = new FontFamily("Segoe UI Emoji") }
+                }
+            })
             .LogToTrace();
     }
 }
