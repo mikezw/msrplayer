@@ -194,9 +194,10 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="{Binding CurrentTimeText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" Width="36"/>
-                        <Slider Grid.Column="1"
+                        <Slider x:Name="ProgressSlider"
+                                Grid.Column="1"
                                 Minimum="0" Maximum="100"
-                                Value="{Binding CurrentPosition, Mode=TwoWay}"
+                                Value="{Binding CurrentPosition, Mode=OneWay}"
                                 Margin="6,0"
                                 VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="2" Text="{Binding TotalTimeText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" Width="36"/>

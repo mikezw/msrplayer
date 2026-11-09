@@ -31,6 +31,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private List<Song> _allSongs = new List<Song>();
     private UpdateInfo? _updateInfo;
 
+    /// <summary>True while the user is dragging the seek slider; timer-driven
+    /// position pushes are suppressed so the thumb does not fight the drag.</summary>
+    private bool _isUserSeeking;
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
@@ -199,6 +203,23 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(PlaylistTitle));
         OnPropertyChanged(nameof(PlaylistHint));
         OnPropertyChanged(nameof(LanguageButtonText));
+        OnPropertyChanged(nameof(SelectCacheDirectoryTitle));
+
+        // Refresh the update banner too, but never while a download is running:
+        // that view is owned by the download progress flow.
+        if (_updateInfo != null && !IsUpdating)
+        {
+            var latestVersion = _updateInfo.TargetFullRelease.Version.ToString();
+            UpdateBannerText = _localizationService.Format("Update_NewVersionFound", latestVersion);
+            UpdateButtonText = _localizationService["Update_DownloadButton"];
+        }
+
+        // Re-render the status line: the previous message is a formatted runtime
+        // string and cannot be retranslated after the fact, so show the summary
+        // for the current list state instead.
+        StatusText = string.IsNullOrWhiteSpace(SearchText)
+            ? _localizationService.Format("Status_TotalSongsWithPlaylist", _allSongs.Count, Playlist.Count)
+            : _localizationService.Format("Status_SearchResult", Songs.Count, _allSongs.Count);
     }
 
     [RelayCommand]
@@ -295,6 +316,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (_isUserSeeking)
+            {
+                // Don't overwrite the slider while the user is dragging it.
+                return;
+            }
+
             if (_audioService.TotalTime > TimeSpan.Zero)
             {
                 CurrentPosition = _audioService.CurrentTime.TotalMilliseconds / _audioService.TotalTime.TotalMilliseconds * 100;
@@ -302,6 +329,34 @@ public partial class MainWindowViewModel : ViewModelBase
             UpdateTimeText();
             UpdateCurrentLyric();
         });
+    }
+
+    /// <summary>
+    /// Marks the start of a user drag on the seek slider: position updates
+    /// from the playback timer are suppressed until <see cref="EndUserSeek"/>.
+    /// </summary>
+    public void BeginUserSeek()
+    {
+        _isUserSeeking = true;
+    }
+
+    /// <summary>
+    /// Seeks to the given progress percentage (0-100) and resumes
+    /// timer-driven position updates.
+    /// </summary>
+    public void EndUserSeek(double percent)
+    {
+        _isUserSeeking = false;
+
+        var total = _audioService.TotalTime;
+        if (total <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(percent, 0, 100);
+        var position = TimeSpan.FromMilliseconds(total.TotalMilliseconds * clamped / 100);
+        _audioService.Seek(position);
     }
 
     private void UpdateCurrentLyric()
