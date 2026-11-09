@@ -40,17 +40,23 @@ MsrPlayer/
 │   └── PlaylistItem.cs  # 播放列表项
 │
 ├── Services/            # 服务层（业务逻辑）
-│   ├── ApiService.cs       # Monster Siren API 调用
-│   ├── AudioService.cs     # 音频播放控制
-│   ├── CacheService.cs     # 缓存管理
-│   ├── ConfigService.cs    # 配置持久化
-│   ├── LyricService.cs     # 歌词解析
-│   ├── PlaylistService.cs  # 播放列表持久化
-│   └── UpdateService.cs    # Velopack 自动更新
+│   ├── Abstractions/            # 服务接口（扩展点）
+│   │   ├── IMusicSource.cs      #   数据源契约
+│   │   ├── IAudioPlayer.cs      #   播放引擎契约
+│   │   ├── ICacheStore.cs       #   缓存契约
+│   │   ├── IPlaylistStore.cs    #   播放队列持久化契约
+│   │   └── IConfigStore.cs      #   配置持久化契约
+│   ├── MonsterSirenSource.cs    # 塞壬唱片数据源（IMusicSource 实现，含响应解析）
+│   ├── NAudioPlayer.cs          # NAudio 播放引擎（IAudioPlayer 实现）
+│   ├── CacheService.cs          # 共享缓存（按源命名空间隔离）
+│   ├── ConfigService.cs         # 配置持久化
+│   ├── LyricService.cs          # 歌词解析
+│   ├── PlaylistService.cs       # 播放队列持久化
+│   └── UpdateService.cs         # Velopack 自动更新
 │
 ├── ViewModels/          # MVVM ViewModel层
 │   ├── ViewModelBase.cs             # MVVM基类
-│   └── MainWindowViewModel.cs       # 主窗口ViewModel
+│   └── MainWindowViewModel.cs       # 主窗口ViewModel（后续按功能拆分）
 │
 ├── Views/               # Avalonia UI视图层
 │   ├── MainWindow.axaml            # 主窗口XAML
@@ -61,6 +67,8 @@ MsrPlayer/
 └── App.axaml.cs              # 应用程序入口与依赖注入配置
 ```
 
+配套测试工程 `MsrPlayer.Tests/`（xunit v3 + Avalonia.Headless：缓存隔离、歌词解析、单实例、XAML 加载冒烟）。
+
 ### 设计模式
 
 #### MVVM 架构
@@ -69,43 +77,48 @@ MsrPlayer/
 - **ViewModel**: 业务逻辑与UI状态管理，使用 `[ObservableProperty]` 和 `[RelayCommand]`
 
 #### 依赖注入 (DI)
-所有服务在 `App.axaml.cs` 中注册为单例：
+所有服务在 `App.axaml.cs` 中注册为单例，按接口注册：
 ```csharp
-services.AddSingleton<ApiService>();
-services.AddSingleton<AudioService>();
-services.AddSingleton<PlaylistService>();
-services.AddSingleton<ConfigService>();
+services.AddSingleton<IMusicSource, MonsterSirenSource>();
+services.AddSingleton<IAudioPlayer, NAudioPlayer>();
+services.AddSingleton<ICacheStore, CacheService>();
+services.AddSingleton<IPlaylistStore, PlaylistService>();
+services.AddSingleton<IConfigStore, ConfigService>();
 services.AddSingleton<LyricService>();
-services.AddSingleton<CacheService>();
 services.AddSingleton<UpdateService>();
+services.AddSingleton<ILocalizationService, LocalizationService>();
 services.AddSingleton<MainWindowViewModel>();
 ```
 
+多源：可注册多个 `IMusicSource` 实现，VM 注入 `IEnumerable<IMusicSource>`，左栏切换源；歌曲身份为 `(SourceId, Cid)`，缓存与播放队列均按此隔离。新增源只需实现接口 + 注册一行。
+
 #### 事件驱动
-服务通过事件通知状态变化：
-- `AudioService.PlaybackEnded` - 播放结束
-- `AudioService.StateChanged` - 播放状态变化
-- `AudioService.PositionChanged` - 播放位置更新
+服务通过事件通知状态变化（`IAudioPlayer` 由 `NAudioPlayer` 实现）：
+- `PlaybackEnded` - 播放结束
+- `StateChanged` - 播放状态变化
+- `PositionChanged` - 播放位置更新
 
 ## 关键组件
 
-### 1. ApiService - API通信
-**职责**: 与 Monster Siren API 交互
+### 1. MonsterSirenSource - 数据源（IMusicSource）
+**职责**: 与 Monster Siren API 交互并解析响应
 - Base URL: `https://monster-siren.hypergryph.com/api`
 - 无需鉴权（不需要 Token、Cookie、签名）
 - 主要端点：
   - `GET /songs` - 获取全部歌曲列表
   - `GET /song/{cid}` - 获取单曲详情（播放地址、歌词）
   - `GET /albums` - 获取专辑列表
+- `SourceId` 常量 `"monster-siren"`；抓取结果统一打上 `SourceId`（缓存/播放队列按 `(SourceId, Cid)` 隔离）
 
 **音频格式**: WAV无损格式，HTTP直链
 
-### 2. AudioService - 音频播放
+### 2. NAudioPlayer - 音频播放（IAudioPlayer）
 **职责**: 音频播放控制与状态管理
 - 使用 `NAudio.Wave.MediaFoundationReader` 读取音频流
 - 支持边下边播（直接播放HTTP音频流）
 - 提供 Play/Pause/Resume/Stop/Seek 操作
 - 通过事件通知播放进度和状态变化
+- 音量保存在私有字段，切歌不会重置；打开流/初始化设备在 `Task.Run` 中执行，避免冻结 UI；`_playGeneration` 丢弃过期的并发播放请求
 
 **关键状态**:
 - `PlaybackState`: Stopped/Playing/Paused
@@ -113,13 +126,15 @@ services.AddSingleton<MainWindowViewModel>();
 - `Volume`: 音量控制 (0.0-1.0)
 
 ### 3. CacheService - 缓存管理
-**职责**: 本地缓存音频、歌词、歌曲详情
+**职责**: 本地缓存音频、歌词、歌曲详情（所有源共用一个目录，按源命名空间隔离）
 - 缓存目录结构:
   ```
   cache/
-  ├── audio/{cid}_{hash}.wav    # 音频文件
-  ├── lyrics/{cid}.lrc          # 歌词文件
-  └── songs/{cid}.json          # 歌曲详情
+  ├── audio/{sourceId}_{cid}.{ext}    # 音频文件
+  ├── lyrics/{sourceId}_{cid}.lrc     # 歌词文件
+  ├── songs/{sourceId}_{cid}.json     # 歌曲详情
+  ├── songlist_{sourceId}.json        # 每个源的歌曲列表缓存
+  └── cache.version                   # 迁移标记（旧 {cid}.* 自动重命名）
   ```
 - 提供缓存查询、保存、删除功能
 - 支持边下边播：先播放在线流，后台下载缓存
@@ -134,8 +149,9 @@ services.AddSingleton<MainWindowViewModel>();
 - `OnPlaybackEnded()`: 播放结束自动切换下一首
 
 **状态属性**:
-- `Songs`: 全部歌曲列表
-- `Playlist`: 播放列表
+- `Songs`: 当前源的歌曲列表（搜索过滤后）
+- `Sources` / `SelectedSource`: 已注册数据源与当前显示源
+- `Playlist`: 播放队列（可跨源）
 - `CurrentIndex`: 当前播放索引
 - `CurrentMode`: 播放模式
 - `SearchText`: 搜索文本
