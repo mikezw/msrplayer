@@ -36,12 +36,12 @@ public partial class App : Application
     private void ConfigureServices()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<ApiService>();
-        services.AddSingleton<AudioService>();
-        services.AddSingleton<PlaylistService>();
-        services.AddSingleton<ConfigService>();
+        services.AddSingleton<IMusicSource, MonsterSirenSource>();
+        services.AddSingleton<IAudioPlayer, NAudioPlayer>();
+        services.AddSingleton<ICacheStore, CacheService>();
+        services.AddSingleton<IPlaylistStore, PlaylistService>();
+        services.AddSingleton<IConfigStore, ConfigService>();
         services.AddSingleton<LyricService>();
-        services.AddSingleton<CacheService>();
         services.AddSingleton<UpdateService>();
         services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddSingleton<MainWindowViewModel>();

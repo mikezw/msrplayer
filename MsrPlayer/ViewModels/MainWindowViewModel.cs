@@ -16,12 +16,12 @@ namespace MsrPlayer.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private readonly ApiService _apiService;
-    private readonly AudioService _audioService;
-    private readonly PlaylistService _playlistService;
-    private readonly ConfigService _configService;
+    private readonly IReadOnlyList<IMusicSource> _sources;
+    private readonly IAudioPlayer _audioService;
+    private readonly IPlaylistStore _playlistService;
+    private readonly IConfigStore _configService;
     private readonly LyricService _lyricService;
-    private readonly CacheService _cacheService;
+    private readonly ICacheStore _cacheService;
     private readonly UpdateService _updateService;
     private readonly ILocalizationService _localizationService;
     private PlayerConfig _config;
@@ -30,6 +30,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private SongDetail? _currentSongDetail;
     private List<Song> _allSongs = new List<Song>();
     private UpdateInfo? _updateInfo;
+
+    /// <summary>Incremented on every source switch so a stale in-flight load
+    /// cannot overwrite the list of the source the user selected afterwards.</summary>
+    private int _sourceLoadGeneration;
 
     /// <summary>True while the user is dragging the seek slider; timer-driven
     /// position pushes are suppressed so the thumb does not fight the drag.</summary>
@@ -98,6 +102,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _updateProgress;
 
+    /// <summary>All registered sources, in registration order.</summary>
+    public IReadOnlyList<IMusicSource> Sources => _sources;
+
+    /// <summary>The source whose song list is currently shown in the left panel.</summary>
+    [ObservableProperty]
+    private IMusicSource? _selectedSource;
+
     #region Localized UI text properties
 
     public string SongListTitle => _localizationService["Common_SongList"];
@@ -145,16 +156,24 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     public MainWindowViewModel(
-        ApiService apiService,
-        AudioService audioService,
-        PlaylistService playlistService,
-        ConfigService configService,
+        IEnumerable<IMusicSource> sources,
+        IAudioPlayer audioService,
+        IPlaylistStore playlistService,
+        IConfigStore configService,
         LyricService lyricService,
-        CacheService cacheService,
+        ICacheStore cacheService,
         UpdateService updateService,
         ILocalizationService localizationService)
     {
-        _apiService = apiService;
+        _sources = sources.ToList();
+
+        // Assigned directly on purpose: the generated property setter would
+        // fire OnSelectedSourceChanged and start loading before the remaining
+        // services are wired up.
+#pragma warning disable MVVMTK0034
+        _selectedSource = _sources.FirstOrDefault();
+#pragma warning restore MVVMTK0034
+
         _audioService = audioService;
         _playlistService = playlistService;
         _configService = configService;
@@ -220,6 +239,19 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusText = string.IsNullOrWhiteSpace(SearchText)
             ? _localizationService.Format("Status_TotalSongsWithPlaylist", _allSongs.Count, Playlist.Count)
             : _localizationService.Format("Status_SearchResult", Songs.Count, _allSongs.Count);
+    }
+
+    partial void OnSelectedSourceChanged(IMusicSource? value)
+    {
+        if (value == null)
+        {
+            return;
+        }
+
+        // Clear the search so the user is not left in a "no results in this
+        // source" state caused by a query typed for the previous source.
+        SearchText = string.Empty;
+        _ = LoadSourceAsync(value);
     }
 
     [RelayCommand]
@@ -388,19 +420,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            // Step 1: Show the cached song list immediately for fast startup
-            var cachedSongs = _cacheService.GetSongListCache();
-            if (cachedSongs is { Count: > 0 })
-            {
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    _allSongs = cachedSongs;
-                    FilterSongs();
-                    StatusText = _localizationService["Status_LoadingCachedList"];
-                });
-            }
-
-            // Step 2: Load the saved playlist from local storage
+            // Load the saved playlist once; its items may belong to any source.
             var savedPlaylist = _playlistService.Load();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -412,8 +432,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 UpdateCacheStatus();
             });
 
-            // Step 3: Fetch the latest song list in the background and diff it
-            await RefreshSongListAsync();
+            if (SelectedSource != null)
+            {
+                await LoadSourceAsync(SelectedSource);
+            }
         }
         catch (Exception ex)
         {
@@ -425,27 +447,50 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Fetches the latest song list from the API, caches it, and marks
-    /// newly added songs and songs removed from the store.
+    /// Loads one source's song list: cached copy first for fast startup, then a
+    /// background refresh that annotates new/removed songs. Results from a
+    /// source the user switched away from are discarded.
     /// </summary>
-    private async Task RefreshSongListAsync()
+    private async Task LoadSourceAsync(IMusicSource source)
     {
+        var generation = ++_sourceLoadGeneration;
+
+        var cachedSongs = _cacheService.GetSongListCache(source.Id) ?? new List<Song>();
+        StampSourceId(cachedSongs, source.Id);
+
+        if (cachedSongs.Count > 0)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (generation != _sourceLoadGeneration)
+                {
+                    return;
+                }
+
+                _allSongs = cachedSongs;
+                FilterSongs();
+                StatusText = _localizationService["Status_LoadingCachedList"];
+            });
+        }
+
         try
         {
-            var latestSongs = await _apiService.GetSongsAsync();
-            if (latestSongs.Count == 0)
+            var latestSongs = await source.GetSongsAsync();
+            if (latestSongs.Count == 0 || generation != _sourceLoadGeneration)
             {
                 return;
             }
 
-            var hasExistingList = _allSongs.Count > 0;
+            StampSourceId(latestSongs, source.Id);
+
+            var hasExistingList = cachedSongs.Count > 0;
             var latestCids = new HashSet<string>(latestSongs.Select(s => s.Cid));
             int newCount = 0;
             int removedCount = 0;
 
             if (hasExistingList)
             {
-                var cachedCids = new HashSet<string>(_allSongs.Select(s => s.Cid));
+                var cachedCids = new HashSet<string>(cachedSongs.Select(s => s.Cid));
 
                 // Mark songs that are not in the cached list as new
                 foreach (var song in latestSongs)
@@ -459,12 +504,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
                 // Keep songs that disappeared from the latest list and mark them as removed.
                 // Songs without playable cache are flagged as unavailable and cannot be added.
-                var removedSongs = _allSongs
+                var removedSongs = cachedSongs
                     .Where(s => !latestCids.Contains(s.Cid))
                     .Select(s =>
                     {
                         s.Status = SongStatus.Removed;
-                        s.IsUnavailable = !HasPlayableCache(s.Cid);
+                        s.IsUnavailable = !HasPlayableCache(source.Id, s.Cid);
                         return s;
                     })
                     .ToList();
@@ -474,10 +519,17 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             // Cache only the clean latest list so removed songs do not reappear on next startup
-            _cacheService.SaveSongListCache(latestSongs.Where(s => s.Status != SongStatus.Removed).ToList());
+            _cacheService.SaveSongListCache(
+                source.Id,
+                latestSongs.Where(s => s.Status != SongStatus.Removed).ToList());
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                if (generation != _sourceLoadGeneration)
+                {
+                    return;
+                }
+
                 _allSongs = latestSongs;
                 FilterSongs();
 
@@ -491,9 +543,44 @@ public partial class MainWindowViewModel : ViewModelBase
             // A failed background refresh should not break the cached list already shown
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                if (generation != _sourceLoadGeneration)
+                {
+                    return;
+                }
+
                 StatusText = _localizationService.Format("Status_RefreshFailed", ex.Message);
             });
         }
+    }
+
+    /// <summary>
+    /// Backfills SourceId on songs that predate multi-source support (song list
+    /// caches written by older versions contain no SourceId).
+    /// </summary>
+    private static void StampSourceId(IEnumerable<Song> songs, string sourceId)
+    {
+        foreach (var song in songs)
+        {
+            if (string.IsNullOrEmpty(song.SourceId))
+            {
+                song.SourceId = sourceId;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Resolves the source of a playlist item. Items saved before multi-source
+    /// support carry no SourceId and belong to the first registered source.
+    /// Returns null when the item names a source that is no longer registered.
+    /// </summary>
+    private IMusicSource? ResolveSource(string? sourceId)
+    {
+        if (string.IsNullOrEmpty(sourceId))
+        {
+            return _sources.FirstOrDefault();
+        }
+
+        return _sources.FirstOrDefault(s => s.Id == sourceId);
     }
 
     private void UpdateCacheStatus()
@@ -501,12 +588,13 @@ public partial class MainWindowViewModel : ViewModelBase
         for (int i = 0; i < Playlist.Count; i++)
         {
             var item = Playlist[i];
-            if (_cacheService.HasSongDetailCache(item.Cid))
+            var sourceId = GetItemSourceId(item);
+            if (_cacheService.HasSongDetailCache(sourceId, item.Cid))
             {
-                var detail = _cacheService.GetSongDetailCache(item.Cid);
+                var detail = _cacheService.GetSongDetailCache(sourceId, item.Cid);
                 if (detail != null && !string.IsNullOrEmpty(detail.SourceUrl))
                 {
-                    item.IsCached = _cacheService.HasAudioCache(item.Cid, detail.SourceUrl);
+                    item.IsCached = _cacheService.HasAudioCache(sourceId, item.Cid, detail.SourceUrl);
                 }
             }
             else
@@ -517,20 +605,38 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Source id of a playlist item; legacy items predate multi-source support
+    /// and belong to the default source.
+    /// </summary>
+    private static string GetItemSourceId(PlaylistItem item)
+    {
+        return string.IsNullOrEmpty(item.SourceId) ? MonsterSirenSource.SourceId : item.SourceId;
+    }
+
+    /// <summary>
+    /// Source id of a song list entry; legacy entries predate multi-source
+    /// support and belong to the default source.
+    /// </summary>
+    private static string GetSongSourceId(Song song)
+    {
+        return string.IsNullOrEmpty(song.SourceId) ? MonsterSirenSource.SourceId : song.SourceId;
+    }
+
+    /// <summary>
     /// Returns true when a song has both a cached detail (with playback URL)
     /// and cached audio, so it remains playable even if removed from the store.
     /// </summary>
-    private bool HasPlayableCache(string cid)
+    private bool HasPlayableCache(string sourceId, string cid)
     {
-        if (!_cacheService.HasSongDetailCache(cid))
+        if (!_cacheService.HasSongDetailCache(sourceId, cid))
         {
             return false;
         }
 
-        var detail = _cacheService.GetSongDetailCache(cid);
+        var detail = _cacheService.GetSongDetailCache(sourceId, cid);
         return detail != null
             && !string.IsNullOrEmpty(detail.SourceUrl)
-            && _cacheService.HasAudioCache(cid, detail.SourceUrl);
+            && _cacheService.HasAudioCache(sourceId, cid, detail.SourceUrl);
     }
 
     [RelayCommand]
@@ -548,13 +654,14 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        if (Playlist.Any(p => p.Cid == song.Cid))
+        if (Playlist.Any(p => p.Cid == song.Cid && GetItemSourceId(p) == GetSongSourceId(song)))
         {
             return;
         }
 
         var newItem = new PlaylistItem
         {
+            SourceId = GetSongSourceId(song),
             Cid = song.Cid,
             Name = song.Name,
             Artist = string.IsNullOrEmpty(song.ArtistDisplay)
@@ -569,41 +676,49 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusText = _localizationService.Format("Status_AddedToPlaylist", song.Name, Playlist.Count);
     }
 
-    private async Task<SongDetail?> GetSongDetailWithCache(string cid)
+    private async Task<SongDetail?> GetSongDetailWithCache(IMusicSource source, string cid)
     {
-        if (_cacheService.HasSongDetailCache(cid))
+        if (_cacheService.HasSongDetailCache(source.Id, cid))
         {
-            var cachedDetail = _cacheService.GetSongDetailCache(cid);
+            var cachedDetail = _cacheService.GetSongDetailCache(source.Id, cid);
             if (cachedDetail != null)
             {
+                if (string.IsNullOrEmpty(cachedDetail.SourceId))
+                {
+                    cachedDetail.SourceId = source.Id;
+                }
+
                 return cachedDetail;
             }
         }
 
-        var detail = await _apiService.GetSongDetailAsync(cid);
+        var detail = await source.GetSongDetailAsync(cid);
         if (detail != null)
         {
-            _cacheService.SaveSongDetailCache(cid, detail);
+            detail.SourceId = source.Id;
+            _cacheService.SaveSongDetailCache(source.Id, cid, detail);
         }
 
         return detail;
     }
 
-    private async Task<string> GetLyricWithCache(string cid, string lyricUrl)
+    private async Task<string> GetLyricWithCache(IMusicSource source, SongDetail detail)
     {
-        if (_cacheService.HasLyricCache(cid))
+        var cid = detail.Cid;
+
+        if (_cacheService.HasLyricCache(source.Id, cid))
         {
-            var cachedLyric = _cacheService.GetLyricCache(cid);
+            var cachedLyric = _cacheService.GetLyricCache(source.Id, cid);
             if (!string.IsNullOrEmpty(cachedLyric))
             {
                 return cachedLyric;
             }
         }
 
-        var lrcContent = await _apiService.GetLyricAsync(lyricUrl);
+        var lrcContent = await source.GetLyricAsync(cid, detail);
         if (!string.IsNullOrEmpty(lrcContent))
         {
-            _cacheService.SaveLyricCache(cid, lrcContent);
+            _cacheService.SaveLyricCache(source.Id, cid, lrcContent);
         }
 
         return lrcContent;
@@ -618,6 +733,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var item = Playlist[index];
         string songName = item.Name;
+        var source = ResolveSource(item.SourceId);
+
+        if (source == null)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                StatusText = _localizationService["Status_SourceUnavailable"];
+            });
+            return;
+        }
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -637,7 +762,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var detail = await GetSongDetailWithCache(item.Cid);
+            var detail = await GetSongDetailWithCache(source, item.Cid);
 
             if (detail == null || string.IsNullOrEmpty(detail.SourceUrl))
             {
@@ -654,7 +779,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 try
                 {
-                    var lrcContent = await GetLyricWithCache(item.Cid, detail.LyricUrl);
+                    var lrcContent = await GetLyricWithCache(source, detail);
 
                     if (!string.IsNullOrEmpty(lrcContent))
                     {
@@ -682,9 +807,9 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             string playUrl;
-            if (_cacheService.HasAudioCache(item.Cid, detail.SourceUrl))
+            if (_cacheService.HasAudioCache(source.Id, item.Cid, detail.SourceUrl))
             {
-                playUrl = _cacheService.GetAudioCachePath(item.Cid, detail.SourceUrl);
+                playUrl = _cacheService.GetAudioCachePath(source.Id, item.Cid, detail.SourceUrl);
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     item.IsCached = true;
@@ -707,7 +832,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         try
                         {
-                            await _cacheService.DownloadAndCacheAudio(item.Cid, detail.SourceUrl);
+                            await _cacheService.DownloadAndCacheAudio(source.Id, item.Cid, detail.SourceUrl);
                             await Dispatcher.UIThread.InvokeAsync(() =>
                             {
                                 item.IsCached = true;
@@ -790,6 +915,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        var source = ResolveSource(item.SourceId);
+        if (source == null)
+        {
+            StatusText = _localizationService["Status_SourceUnavailable"];
+            return;
+        }
+
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             StatusText = _localizationService.Format("Status_UpdatingCache", item.Name);
@@ -797,7 +929,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var detail = await _apiService.GetSongDetailAsync(item.Cid);
+            var detail = await source.GetSongDetailAsync(item.Cid);
 
             if (detail == null || string.IsNullOrEmpty(detail.SourceUrl))
             {
@@ -808,24 +940,29 @@ public partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
-            _cacheService.SaveSongDetailCache(item.Cid, detail);
+            detail.SourceId = source.Id;
+
+            // Capture the previous URL before overwriting the cached detail,
+            // otherwise the "old" value would already be the new one.
+            var oldSourceUrl = _cacheService.GetSongDetailCache(source.Id, item.Cid)?.SourceUrl ?? string.Empty;
+
+            _cacheService.SaveSongDetailCache(source.Id, item.Cid, detail);
 
             if (!string.IsNullOrEmpty(detail.LyricUrl))
             {
-                var lrcContent = await _apiService.GetLyricAsync(detail.LyricUrl);
+                var lrcContent = await source.GetLyricAsync(item.Cid, detail);
                 if (!string.IsNullOrEmpty(lrcContent))
                 {
-                    _cacheService.SaveLyricCache(item.Cid, lrcContent);
+                    _cacheService.SaveLyricCache(source.Id, item.Cid, lrcContent);
                 }
             }
 
-            var oldSourceUrl = _cacheService.GetSongDetailCache(item.Cid)?.SourceUrl ?? string.Empty;
-            if (!string.IsNullOrEmpty(oldSourceUrl))
+            if (!string.IsNullOrEmpty(oldSourceUrl) && oldSourceUrl != detail.SourceUrl)
             {
-                _cacheService.DeleteAudioCache(item.Cid, oldSourceUrl);
+                _cacheService.DeleteAudioCache(source.Id, item.Cid, oldSourceUrl);
             }
 
-            await _cacheService.DownloadAndCacheAudio(item.Cid, detail.SourceUrl);
+            await _cacheService.DownloadAndCacheAudio(source.Id, item.Cid, detail.SourceUrl);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -926,6 +1063,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var itemsToSave = Playlist.Select(p => new PlaylistItem
         {
+            SourceId = p.SourceId,
             Cid = p.Cid,
             Name = p.Name,
             Artist = p.Artist

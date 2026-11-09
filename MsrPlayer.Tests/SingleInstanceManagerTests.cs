@@ -56,7 +56,7 @@ public class SingleInstanceManagerTests
         {
             await SingleInstanceManager.ActivateExistingInstanceAsync();
 
-            await callback.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await callback.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         }
         finally
         {

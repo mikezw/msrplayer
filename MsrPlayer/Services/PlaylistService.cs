@@ -6,7 +6,7 @@ using MsrPlayer.Models;
 
 namespace MsrPlayer.Services;
 
-public class PlaylistService
+public class PlaylistService : IPlaylistStore
 {
     private static readonly string PlaylistPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer", "playlist.json");
 
@@ -20,7 +20,19 @@ public class PlaylistService
             }
 
             var json = File.ReadAllText(PlaylistPath);
-            return JsonSerializer.Deserialize<List<PlaylistItem>>(json) ?? new List<PlaylistItem>();
+            var items = JsonSerializer.Deserialize<List<PlaylistItem>>(json) ?? new List<PlaylistItem>();
+
+            // Legacy entries predate multi-source support; they all belong to
+            // the default source.
+            foreach (var item in items)
+            {
+                if (string.IsNullOrEmpty(item.SourceId))
+                {
+                    item.SourceId = MonsterSirenSource.SourceId;
+                }
+            }
+
+            return items;
         }
         catch
         {

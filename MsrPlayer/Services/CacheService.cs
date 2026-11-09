@@ -8,8 +8,11 @@ using MsrPlayer.Models;
 
 namespace MsrPlayer.Services;
 
-public class CacheService
+public class CacheService : ICacheStore
 {
+    private const string CacheVersionFileName = "cache.version";
+    private const string CacheVersion = "1";
+
     private readonly HttpClient _httpClient = new HttpClient();
     private readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions { WriteIndented = true };
 
@@ -40,23 +43,31 @@ public class CacheService
         get { return Path.Combine(CacheDirectory, "lyrics"); }
     }
 
-    private string SongListCachePath
-    {
-        get { return Path.Combine(CacheDirectory, "songlist.json"); }
-    }
-
     public CacheService()
+        : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer", "cache"))
     {
-        // 缓存放在 %APPDATA% 下，避免自动更新替换安装目录时清空缓存
-        var appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer");
-        _cacheDirectory = Path.Combine(appDataDir, "cache");
-        EnsureCacheDirectories();
     }
 
     public CacheService(string cacheDirectory)
     {
+        // 缓存放在 %APPDATA% 下，避免自动更新替换安装目录时清空缓存
         _cacheDirectory = cacheDirectory;
         EnsureCacheDirectories();
+        MigrateLegacyCacheIfNeeded();
+    }
+
+    /// <summary>
+    /// Cache file names are namespaced by source: "{sourceId}_{cid}.{ext}".
+    /// Different sources may reuse the same cid.
+    /// </summary>
+    private static string Key(string sourceId, string cid)
+    {
+        return $"{sourceId}_{cid}";
+    }
+
+    private string GetSongListCachePath(string sourceId)
+    {
+        return Path.Combine(CacheDirectory, $"songlist_{sourceId}.json");
     }
 
     private void EnsureCacheDirectories()
@@ -74,6 +85,65 @@ public class CacheService
         if (!Directory.Exists(LyricCachePath))
         {
             Directory.CreateDirectory(LyricCachePath);
+        }
+    }
+
+    /// <summary>
+    /// One-time migration from the pre-multi-source cache layout:
+    /// "{cid}.{ext}" becomes "monster-siren_{cid}.{ext}", and the single
+    /// "songlist.json" becomes "songlist_monster-siren.json". The version marker
+    /// is written last, so a failed run retries on the next launch.
+    /// </summary>
+    private void MigrateLegacyCacheIfNeeded()
+    {
+        var versionPath = Path.Combine(CacheDirectory, CacheVersionFileName);
+        if (File.Exists(versionPath))
+        {
+            return;
+        }
+
+        try
+        {
+            RenameLegacyFiles(AudioCachePath);
+            RenameLegacyFiles(SongCachePath);
+            RenameLegacyFiles(LyricCachePath);
+
+            var legacySongList = Path.Combine(CacheDirectory, "songlist.json");
+            var migratedSongList = GetSongListCachePath(MonsterSirenSource.SourceId);
+            if (File.Exists(legacySongList) && !File.Exists(migratedSongList))
+            {
+                File.Move(legacySongList, migratedSongList);
+            }
+
+            File.WriteAllText(versionPath, CacheVersion);
+        }
+        catch
+        {
+            // Leave the marker unwritten so the migration retries next launch.
+        }
+    }
+
+    private static void RenameLegacyFiles(string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        var prefix = MonsterSirenSource.SourceId + "_";
+        foreach (var file in Directory.GetFiles(directory))
+        {
+            var fileName = Path.GetFileName(file);
+            if (fileName.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var target = Path.Combine(directory, prefix + fileName);
+            if (!File.Exists(target))
+            {
+                File.Move(file, target);
+            }
         }
     }
 
@@ -101,57 +171,57 @@ public class CacheService
         return extension.TrimStart('.');
     }
 
-    public bool HasAudioCache(string cid, string sourceUrl)
+    public bool HasAudioCache(string sourceId, string cid, string sourceUrl)
     {
-        if (string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
         {
             return false;
         }
 
         var extension = GetFileExtensionFromUrl(sourceUrl);
-        var cachePath = Path.Combine(AudioCachePath, $"{cid}.{extension}");
+        var cachePath = Path.Combine(AudioCachePath, $"{Key(sourceId, cid)}.{extension}");
         return File.Exists(cachePath);
     }
 
-    public string GetAudioCachePath(string cid, string sourceUrl)
+    public string GetAudioCachePath(string sourceId, string cid, string sourceUrl)
     {
         var extension = GetFileExtensionFromUrl(sourceUrl);
-        return Path.Combine(AudioCachePath, $"{cid}.{extension}");
+        return Path.Combine(AudioCachePath, $"{Key(sourceId, cid)}.{extension}");
     }
 
-    public async Task DownloadAndCacheAudio(string cid, string sourceUrl)
+    public async Task DownloadAndCacheAudio(string sourceId, string cid, string sourceUrl)
     {
-        if (string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
         {
             return;
         }
 
         var extension = GetFileExtensionFromUrl(sourceUrl);
-        var cachePath = Path.Combine(AudioCachePath, $"{cid}.{extension}");
+        var cachePath = Path.Combine(AudioCachePath, $"{Key(sourceId, cid)}.{extension}");
 
         var audioData = await _httpClient.GetByteArrayAsync(sourceUrl);
         await File.WriteAllBytesAsync(cachePath, audioData);
     }
 
-    public bool HasSongDetailCache(string cid)
+    public bool HasSongDetailCache(string sourceId, string cid)
     {
-        if (string.IsNullOrEmpty(cid))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid))
         {
             return false;
         }
 
-        var cachePath = Path.Combine(SongCachePath, $"{cid}.json");
+        var cachePath = Path.Combine(SongCachePath, $"{Key(sourceId, cid)}.json");
         return File.Exists(cachePath);
     }
 
-    public SongDetail? GetSongDetailCache(string cid)
+    public SongDetail? GetSongDetailCache(string sourceId, string cid)
     {
-        if (string.IsNullOrEmpty(cid))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid))
         {
             return null;
         }
 
-        var cachePath = Path.Combine(SongCachePath, $"{cid}.json");
+        var cachePath = Path.Combine(SongCachePath, $"{Key(sourceId, cid)}.json");
 
         if (!File.Exists(cachePath))
         {
@@ -169,37 +239,37 @@ public class CacheService
         }
     }
 
-    public void SaveSongDetailCache(string cid, SongDetail detail)
+    public void SaveSongDetailCache(string sourceId, string cid, SongDetail detail)
     {
-        if (string.IsNullOrEmpty(cid) || detail == null)
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid) || detail == null)
         {
             return;
         }
 
-        var cachePath = Path.Combine(SongCachePath, $"{cid}.json");
+        var cachePath = Path.Combine(SongCachePath, $"{Key(sourceId, cid)}.json");
         var json = JsonSerializer.Serialize(detail, _jsonOptions);
         File.WriteAllText(cachePath, json);
     }
 
-    public bool HasLyricCache(string cid)
+    public bool HasLyricCache(string sourceId, string cid)
     {
-        if (string.IsNullOrEmpty(cid))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid))
         {
             return false;
         }
 
-        var cachePath = Path.Combine(LyricCachePath, $"{cid}.lrc");
+        var cachePath = Path.Combine(LyricCachePath, $"{Key(sourceId, cid)}.lrc");
         return File.Exists(cachePath);
     }
 
-    public string? GetLyricCache(string cid)
+    public string? GetLyricCache(string sourceId, string cid)
     {
-        if (string.IsNullOrEmpty(cid))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid))
         {
             return null;
         }
 
-        var cachePath = Path.Combine(LyricCachePath, $"{cid}.lrc");
+        var cachePath = Path.Combine(LyricCachePath, $"{Key(sourceId, cid)}.lrc");
 
         if (!File.Exists(cachePath))
         {
@@ -216,26 +286,26 @@ public class CacheService
         }
     }
 
-    public void SaveLyricCache(string cid, string lrcContent)
+    public void SaveLyricCache(string sourceId, string cid, string lrcContent)
     {
-        if (string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(lrcContent))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(lrcContent))
         {
             return;
         }
 
-        var cachePath = Path.Combine(LyricCachePath, $"{cid}.lrc");
+        var cachePath = Path.Combine(LyricCachePath, $"{Key(sourceId, cid)}.lrc");
         File.WriteAllText(cachePath, lrcContent);
     }
 
-    public void DeleteAudioCache(string cid, string sourceUrl)
+    public void DeleteAudioCache(string sourceId, string cid, string sourceUrl)
     {
-        if (string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(cid) || string.IsNullOrEmpty(sourceUrl))
         {
             return;
         }
 
         var extension = GetFileExtensionFromUrl(sourceUrl);
-        var cachePath = Path.Combine(AudioCachePath, $"{cid}.{extension}");
+        var cachePath = Path.Combine(AudioCachePath, $"{Key(sourceId, cid)}.{extension}");
 
         if (File.Exists(cachePath))
         {
@@ -270,9 +340,9 @@ public class CacheService
         }
     }
 
-    public void SaveSongListCache(List<Song> songs)
+    public void SaveSongListCache(string sourceId, List<Song> songs)
     {
-        if (songs == null)
+        if (string.IsNullOrEmpty(sourceId) || songs == null)
         {
             return;
         }
@@ -280,23 +350,29 @@ public class CacheService
         try
         {
             var json = JsonSerializer.Serialize(songs, _jsonOptions);
-            File.WriteAllText(SongListCachePath, json);
+            File.WriteAllText(GetSongListCachePath(sourceId), json);
         }
         catch
         {
         }
     }
 
-    public List<Song>? GetSongListCache()
+    public List<Song>? GetSongListCache(string sourceId)
     {
-        if (!File.Exists(SongListCachePath))
+        if (string.IsNullOrEmpty(sourceId))
+        {
+            return null;
+        }
+
+        var cachePath = GetSongListCachePath(sourceId);
+        if (!File.Exists(cachePath))
         {
             return null;
         }
 
         try
         {
-            var json = File.ReadAllText(SongListCachePath);
+            var json = File.ReadAllText(cachePath);
             return JsonSerializer.Deserialize<List<Song>>(json);
         }
         catch

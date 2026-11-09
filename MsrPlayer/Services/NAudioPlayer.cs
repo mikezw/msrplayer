@@ -4,7 +4,11 @@ using NAudio.Wave;
 
 namespace MsrPlayer.Services;
 
-public class AudioService : IDisposable
+/// <summary>
+/// NAudio playback implementation (Windows). Keeps the playback state machine
+/// thin so the ViewModel logic stays testable through <see cref="IAudioPlayer"/>.
+/// </summary>
+public class NAudioPlayer : IAudioPlayer
 {
     private IWavePlayer? _wavePlayer;
     private MediaFoundationReader? _reader;
@@ -49,7 +53,7 @@ public class AudioService : IDisposable
         }
     }
 
-    public AudioService()
+    public NAudioPlayer()
     {
         _positionTimer = new System.Timers.Timer(1000);
         _positionTimer.Elapsed += (_, _) => PositionChanged?.Invoke(this, EventArgs.Empty);

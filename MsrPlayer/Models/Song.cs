@@ -31,6 +31,12 @@ public class Song
     [JsonPropertyName("cid")]
     public string Cid { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Source this song belongs to. Stamped by the owning <c>IMusicSource</c>
+    /// after fetching; persisted with the song list cache. Empty for legacy data.
+    /// </summary>
+    public string SourceId { get; set; } = string.Empty;
+
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 

@@ -147,6 +147,9 @@
   <data name="Status_CacheModeDisabled" xml:space="preserve">
     <value>缓存模式已关闭</value>
   </data>
+  <data name="Status_SourceUnavailable" xml:space="preserve">
+    <value>该歌曲所属源不可用</value>
+  </data>
 
   <!-- Update messages -->
   <data name="Update_Checking" xml:space="preserve">

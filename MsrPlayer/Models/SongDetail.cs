@@ -13,6 +13,12 @@ public class SongDetail
     [JsonPropertyName("cid")]
     public string Cid { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Source this detail belongs to. Stamped by the owning <c>IMusicSource</c>;
+    /// persisted with the detail cache. Empty for legacy data.
+    /// </summary>
+    public string SourceId { get; set; } = string.Empty;
+
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 

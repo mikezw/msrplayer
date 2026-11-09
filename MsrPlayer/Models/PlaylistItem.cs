@@ -5,6 +5,9 @@ namespace MsrPlayer.Models;
 public partial class PlaylistItem : ObservableObject
 {
     [ObservableProperty]
+    private string _sourceId = string.Empty;
+
+    [ObservableProperty]
     private string _cid = string.Empty;
 
     [ObservableProperty]

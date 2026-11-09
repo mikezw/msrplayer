@@ -5,7 +5,7 @@ using MsrPlayer.Models;
 
 namespace MsrPlayer.Services;
 
-public class ConfigService
+public class ConfigService : IConfigStore
 {
     private static readonly string ConfigPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MsrPlayer", "config.json");
 

@@ -147,6 +147,9 @@
   <data name="Status_CacheModeDisabled" xml:space="preserve">
     <value>Cache mode disabled</value>
   </data>
+  <data name="Status_SourceUnavailable" xml:space="preserve">
+    <value>This song's source is unavailable</value>
+  </data>
 
   <!-- Update messages -->
   <data name="Update_Checking" xml:space="preserve">
