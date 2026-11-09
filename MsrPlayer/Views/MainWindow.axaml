@@ -11,7 +11,7 @@
         Title="Monster Siren Player"
         Width="1000" Height="550"
         MinWidth="800" MinHeight="400"
-        Background="#121212"
+        Background="{DynamicResource AppBackground}"
         WindowStartupLocation="CenterScreen">
 
     <Design.DataContext>
@@ -20,35 +20,35 @@
 
     <Grid RowDefinitions="Auto, *" Margin="0">
         <!-- Update banner -->
-        <Border Grid.Row="0" Background="#1DB954" Padding="14,6" IsVisible="{Binding IsUpdateVisible}">
+        <Border Grid.Row="0" Background="{DynamicResource Accent}" Padding="14,6" IsVisible="{Binding IsUpdateVisible}">
             <Grid ColumnDefinitions="Auto, *, Auto" VerticalAlignment="Center">
-                <TextBlock Grid.Column="0" Text="{Binding UpdateBannerText}" Foreground="#0a0a0a" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
-                <ProgressBar Grid.Column="1" Margin="12,0" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" VerticalAlignment="Center" IsVisible="{Binding IsUpdating}" Foreground="#0a0a0a" Background="#1d7a3d"/>
+                <TextBlock Grid.Column="0" Text="{Binding UpdateBannerText}" Foreground="{DynamicResource AccentForeground}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                <ProgressBar Grid.Column="1" Margin="12,0" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" VerticalAlignment="Center" IsVisible="{Binding IsUpdating}" Foreground="{DynamicResource AccentForeground}" Background="{DynamicResource ProgressTrack}"/>
                 <Button Grid.Column="2" Command="{Binding DownloadUpdateCommand}" Classes="updateBtn" Content="{Binding UpdateButtonText}" IsVisible="{Binding !IsUpdating}"/>
             </Grid>
         </Border>
 
         <Grid Grid.Row="1" ColumnDefinitions="4*, 3*, 3*" Margin="0">
         <!-- Column 1: Song list -->
-        <Border Background="#121212">
+        <Border Background="{DynamicResource AppBackground}">
             <DockPanel Margin="16,16">
                 <!-- Title area -->
                 <StackPanel DockPanel.Dock="Top" Spacing="6">
-                    <TextBlock Text="{Binding SongListTitle}" FontSize="18" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="{Binding DoubleClickToAddHint}" Foreground="#a0a0a0" FontSize="12"/>
+                    <TextBlock Text="{Binding SongListTitle}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextStrong}"/>
+                    <TextBlock Text="{Binding DoubleClickToAddHint}" Foreground="{DynamicResource TextSecondary}" FontSize="12"/>
 
                     <!-- Source switcher: the left list shows one source at a time -->
                     <ComboBox ItemsSource="{Binding Sources}"
                               SelectedItem="{Binding SelectedSource, Mode=TwoWay}"
                               HorizontalAlignment="Stretch"
                               Margin="0,4,0,0"
-                              Background="#1e1e1e"
-                              BorderBrush="#2a2a2a"
+                              Background="{DynamicResource SurfaceBackground}"
+                              BorderBrush="{DynamicResource ControlBorder}"
                               BorderThickness="1"
                               CornerRadius="6"
                               Padding="10,6"
                               FontSize="13"
-                              Foreground="#e0e0e0">
+                              Foreground="{DynamicResource TextPrimary}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="svc:IMusicSource">
                                 <TextBlock Text="{Binding DisplayName}" FontSize="13"/>
@@ -59,31 +59,31 @@
 
                 <!-- Search box -->
                 <Border DockPanel.Dock="Top"
-                        Background="#1e1e1e"
-                        BorderBrush="#2a2a2a"
+                        Background="{DynamicResource SurfaceBackground}"
+                        BorderBrush="{DynamicResource ControlBorder}"
                         BorderThickness="1"
                         CornerRadius="6"
                         Padding="10,8"
                         Margin="0,0,0,10">
                     <Grid ColumnDefinitions="Auto, *">
-                        <TextBlock Grid.Column="0" Text="🔍" FontSize="14" Foreground="#606060" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="0" Text="🔍" FontSize="14" Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1"
                                  Text="{Binding SearchText, Mode=TwoWay}"
                                  PlaceholderText="{Binding SearchPlaceholder}"
                                  Background="Transparent"
                                  BorderThickness="0"
-                                 Foreground="#e0e0e0"
+                                 Foreground="{DynamicResource TextPrimary}"
                                  FontSize="13"/>
                     </Grid>
                 </Border>
 
                 <!-- Status -->
                 <Border DockPanel.Dock="Top"
-                        Background="#1e1e1e"
+                        Background="{DynamicResource SurfaceBackground}"
                         CornerRadius="6"
                         Padding="10,6"
                         Margin="0,10,0,10">
-                    <TextBlock Text="{Binding StatusText}" Foreground="#1DB954" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource Accent}" FontSize="12" TextWrapping="Wrap"/>
                 </Border>
 
                 <!-- Song list -->
@@ -99,7 +99,7 @@
                                         <!-- Add button (enabled) -->
                                         <Border Grid.Column="0"
                                                 Width="28" Height="28"
-                                                Background="#1DB954"
+                                                Background="{DynamicResource Accent}"
                                                 CornerRadius="14"
                                                 Margin="0,0,10,0"
                                                 Tapped="OnAddButtonTapped"
@@ -107,7 +107,7 @@
                                                 IsVisible="{Binding !IsUnavailable}">
                                             <Border.Styles>
                                                 <Style Selector="Border:pointerover">
-                                                    <Setter Property="Background" Value="#22e05b"/>
+                                                    <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
                                                 </Style>
                                             </Border.Styles>
                                             <TextBlock Text="+"
@@ -120,13 +120,13 @@
                                         <!-- Add button (disabled for removed songs without cache) -->
                                         <Border Grid.Column="0"
                                                 Width="28" Height="28"
-                                                Background="#404040"
+                                                Background="{DynamicResource DisabledBackground}"
                                                 CornerRadius="14"
                                                 Margin="0,0,10,0"
                                                 Tapped="OnAddButtonTapped"
                                                 IsVisible="{Binding IsUnavailable}">
                                             <TextBlock Text="+"
-                                                       Foreground="#808080"
+                                                       Foreground="{DynamicResource TextDisabled}"
                                                        FontWeight="Bold"
                                                        FontSize="18"
                                                        HorizontalAlignment="Center"
@@ -137,17 +137,17 @@
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <TextBlock Text="{Binding Name}"
-                                                           Foreground="#e0e0e0"
+                                                           Foreground="{DynamicResource TextPrimary}"
                                                            FontWeight="Medium"
                                                            FontSize="13"
                                                            IsVisible="{Binding !IsRemoved}"/>
                                                 <TextBlock Text="{Binding Name}"
-                                                           Foreground="#808080"
+                                                           Foreground="{DynamicResource TextDisabled}"
                                                            FontWeight="Medium"
                                                            FontSize="13"
                                                            IsVisible="{Binding IsRemoved}"/>
                                                 <!-- NEW badge -->
-                                                <Border Background="#1DB954"
+                                                <Border Background="{DynamicResource Accent}"
                                                         CornerRadius="3"
                                                         Padding="5,1"
                                                         VerticalAlignment="Center"
@@ -155,16 +155,16 @@
                                                     <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="Black"/>
                                                 </Border>
                                                 <!-- REMOVED badge -->
-                                                <Border Background="#555555"
+                                                <Border Background="{DynamicResource BadgeMutedBackground}"
                                                         CornerRadius="3"
                                                         Padding="5,1"
                                                         VerticalAlignment="Center"
                                                         IsVisible="{Binding IsRemoved}">
-                                                    <TextBlock Text="REMOVED" FontSize="9" FontWeight="Bold" Foreground="#e0e0e0"/>
+                                                    <TextBlock Text="REMOVED" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
                                                 </Border>
                                             </StackPanel>
                                             <TextBlock Text="{Binding ArtistDisplay}"
-                                                       Foreground="#808080"
+                                                       Foreground="{DynamicResource TextDisabled}"
                                                        FontSize="11"/>
                                         </StackPanel>
                                     </Grid>
@@ -177,22 +177,22 @@
         </Border>
 
         <!-- Column 2: Playback controls -->
-        <DockPanel Margin="16,16" Grid.Column="1" Background="#0a0a0a">
+        <DockPanel Margin="16,16" Grid.Column="1" Background="{DynamicResource AppBackground}">
             <!-- Current playback info -->
             <Border DockPanel.Dock="Top"
-                    Background="#1e1e1e"
+                    Background="{DynamicResource SurfaceBackground}"
                     CornerRadius="8"
                     Padding="12"
                     Margin="0,0,0,10">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <TextBlock Text="{Binding NowPlayingTitle}"
                                FontSize="11"
-                               Foreground="#808080"
+                               Foreground="{DynamicResource TextDisabled}"
                                HorizontalAlignment="Center"/>
                     <TextBlock Text="{Binding CurrentSongName}"
                                FontSize="16"
                                FontWeight="Bold"
-                               Foreground="#1DB954"
+                               Foreground="{DynamicResource Accent}"
                                TextWrapping="Wrap"
                                HorizontalAlignment="Center"
                                TextAlignment="Center"
@@ -202,7 +202,7 @@
 
             <!-- Control area -->
             <Border DockPanel.Dock="Top"
-                    Background="#1e1e1e"
+                    Background="{DynamicResource SurfaceBackground}"
                     CornerRadius="8"
                     Padding="12"
                     Margin="0,0,0,10">
@@ -214,14 +214,14 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding CurrentTimeText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" Width="36"/>
+                        <TextBlock Grid.Column="0" Text="{Binding CurrentTimeText}" FontSize="11" Foreground="{DynamicResource TextSecondaryMuted}" VerticalAlignment="Center" Width="36"/>
                         <Slider x:Name="ProgressSlider"
                                 Grid.Column="1"
                                 Minimum="0" Maximum="100"
                                 Value="{Binding CurrentPosition, Mode=OneWay}"
                                 Margin="6,0"
                                 VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="{Binding TotalTimeText}" FontSize="11" Foreground="#909090" VerticalAlignment="Center" Width="36"/>
+                        <TextBlock Grid.Column="2" Text="{Binding TotalTimeText}" FontSize="11" Foreground="{DynamicResource TextSecondaryMuted}" VerticalAlignment="Center" Width="36"/>
                     </Grid>
 
                     <!-- Playback control buttons -->
@@ -270,13 +270,13 @@
                         </StackPanel>
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center" Margin="0,6,0,0">
-                            <TextBlock Text="🔊" FontSize="12" Foreground="#909090" VerticalAlignment="Center"/>
+                            <TextBlock Text="🔊" FontSize="12" Foreground="{DynamicResource TextSecondaryMuted}" VerticalAlignment="Center"/>
                             <Slider Minimum="0" Maximum="100" Value="{Binding Volume}" Width="70" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Volume, StringFormat='{}{0}%'}" FontSize="11" Foreground="#a0a0a0" Width="26" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Volume, StringFormat='{}{0}%'}" FontSize="11" Foreground="{DynamicResource TextSecondary}" Width="26" VerticalAlignment="Center"/>
                         </StackPanel>
 
-                        <!-- Language toggle -->
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                        <!-- Language + theme toggles -->
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,6,0,0">
                             <Button Command="{Binding ToggleLanguageCommand}"
                                     Classes="modeBtn"
                                     Height="28"
@@ -286,6 +286,15 @@
                                     VerticalContentAlignment="Center">
                                 <TextBlock Text="{Binding LanguageButtonText}" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
+                            <Button Command="{Binding ToggleThemeCommand}"
+                                    Classes="modeBtn"
+                                    Height="28"
+                                    MinWidth="90"
+                                    CornerRadius="5"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center">
+                                <TextBlock Text="{Binding ThemeButtonText}" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
@@ -293,7 +302,7 @@
 
             <!-- Lyrics display area: scrollable multi-line list with highlighted current line -->
             <Border DockPanel.Dock="Top"
-                    Background="#1e1e1e"
+                    Background="{DynamicResource SurfaceBackground}"
                     CornerRadius="8"
                     Padding="12"
                     Margin="0,0,0,10"
@@ -303,7 +312,7 @@
                     <TextBlock DockPanel.Dock="Top"
                                Text="{Binding LyricsTitle}"
                                FontSize="11"
-                               Foreground="#606060"
+                               Foreground="{DynamicResource TextMuted}"
                                HorizontalAlignment="Center"
                                Margin="0,0,0,6"/>
                     <ScrollViewer x:Name="LyricsScroller"
@@ -327,11 +336,11 @@
             </Border>
 
             <!-- Fill remaining space -->
-            <Border Background="#0a0a0a"/>
+            <Border Background="{DynamicResource AppBackground}"/>
         </DockPanel>
 
         <!-- Column 3: Playlist -->
-        <Border Grid.Column="2" Background="#121212">
+        <Border Grid.Column="2" Background="{DynamicResource AppBackground}">
             <DockPanel Margin="16,16">
                 <!-- Title -->
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -340,18 +349,18 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="{Binding PlaylistTitle}" FontSize="18" FontWeight="Bold" Foreground="#e0e0e0"/>
-                        <TextBlock Text="{Binding PlaylistHint}" Foreground="#606060" FontSize="11"/>
+                        <TextBlock Text="{Binding PlaylistTitle}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"/>
+                        <TextBlock Text="{Binding PlaylistHint}" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
                     </StackPanel>
                     <!-- Cache settings button -->
-                    <Border Grid.Column="1" Width="26" Height="26" Background="#2a2a2a" CornerRadius="4"
+                    <Border Grid.Column="1" Width="26" Height="26" Background="{DynamicResource ControlBackground}" CornerRadius="4"
                             Tapped="OnCacheSettingsTapped" Cursor="Hand" VerticalAlignment="Top">
                         <Border.Styles>
                             <Style Selector="Border:pointerover">
-                                <Setter Property="Background" Value="#3a3a3a"/>
+                                <Setter Property="Background" Value="{DynamicResource ControlHoverBackground}"/>
                             </Style>
                         </Border.Styles>
-                        <TextBlock Text="⚙" FontSize="14" Foreground="#808080" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="⚙" FontSize="14" Foreground="{DynamicResource TextDisabled}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                 </Grid>
 
@@ -377,7 +386,7 @@
                                 <Panel>
                                     <!-- Style when playing -->
                                     <Border Padding="10,6"
-                                            Background="#1DB954"
+                                            Background="{DynamicResource Accent}"
                                             BorderThickness="1"
                                             CornerRadius="4"
                                             IsVisible="{Binding IsPlaying}"
@@ -388,15 +397,15 @@
                                             <!-- Cache icon -->
                                             <Border Grid.Column="2" Width="18" Height="18" Background="#000" CornerRadius="9" Margin="4,0" VerticalAlignment="Center"
                                                     IsVisible="{Binding IsCached}">
-                                                <TextBlock Text="✓" FontSize="11" Foreground="#1DB954" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="✓" FontSize="11" Foreground="{DynamicResource Accent}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <!-- Update cache button -->
                                             <Border Grid.Column="3" Width="22" Height="22" Background="Black" CornerRadius="11" Tapped="OnUpdateCacheButtonTapped" Cursor="Hand" Opacity="0.6" Margin="4,0" VerticalAlignment="Center">
-                                                <TextBlock Text="↻" Foreground="White" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="↻" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <!-- Remove button -->
                                             <Border Grid.Column="4" Width="22" Height="22" Background="Black" CornerRadius="11" Tapped="OnRemoveButtonTapped" Cursor="Hand" Opacity="0.6" VerticalAlignment="Center">
-                                                <TextBlock Text="×" Foreground="White" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="×" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -407,31 +416,31 @@
                                             IsVisible="{Binding !IsPlaying}" 
                                             DoubleTapped="OnPlaylistItemDoubleTapped">
                                         <Grid ColumnDefinitions="*, Auto, Auto, Auto" VerticalAlignment="Center">
-                                            <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="#e0e0e0" FontWeight="Medium" FontSize="13" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}" Foreground="{DynamicResource TextPrimary}" FontWeight="Medium" FontSize="13" VerticalAlignment="Center"/>
                                             <!-- Cache icon -->
-                                            <Border Grid.Column="1" Width="18" Height="18" Background="#1DB954" CornerRadius="9" Margin="4,0" VerticalAlignment="Center"
+                                            <Border Grid.Column="1" Width="18" Height="18" Background="{DynamicResource Accent}" CornerRadius="9" Margin="4,0" VerticalAlignment="Center"
                                                     IsVisible="{Binding IsCached}">
                                                 <TextBlock Text="✓" FontSize="11" Foreground="Black" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <!-- Update cache button -->
-                                            <Border Grid.Column="2" Width="22" Height="22" Background="#404040" CornerRadius="11" Tapped="OnUpdateCacheButtonTapped" Cursor="Hand" Opacity="0.5" Margin="4,0" VerticalAlignment="Center">
+                                            <Border Grid.Column="2" Width="22" Height="22" Background="{DynamicResource DisabledBackground}" CornerRadius="11" Tapped="OnUpdateCacheButtonTapped" Cursor="Hand" Opacity="0.5" Margin="4,0" VerticalAlignment="Center">
                                                 <Border.Styles>
                                                     <Style Selector="Border:pointerover">
                                                         <Setter Property="Opacity" Value="1"/>
-                                                        <Setter Property="Background" Value="#1DB954"/>
+                                                        <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                                     </Style>
                                                 </Border.Styles>
-                                                <TextBlock Text="↻" Foreground="#e0e0e0" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="↻" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <!-- Remove button -->
-                                            <Border Grid.Column="3" Width="22" Height="22" Background="#404040" CornerRadius="11" Tapped="OnRemoveButtonTapped" Cursor="Hand" Opacity="0.5" VerticalAlignment="Center">
+                                            <Border Grid.Column="3" Width="22" Height="22" Background="{DynamicResource DisabledBackground}" CornerRadius="11" Tapped="OnRemoveButtonTapped" Cursor="Hand" Opacity="0.5" VerticalAlignment="Center">
                                                 <Border.Styles>
                                                     <Style Selector="Border:pointerover">
                                                         <Setter Property="Opacity" Value="1"/>
-                                                        <Setter Property="Background" Value="#c0392b"/>
+                                                        <Setter Property="Background" Value="{DynamicResource Danger}"/>
                                                     </Style>
                                                 </Border.Styles>
-                                                <TextBlock Text="×" Foreground="#e0e0e0" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="×" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -453,17 +462,17 @@
 
                             <TextBlock Grid.Row="1" Margin="0,6,0,0"
                                        Text="{Binding LibraryEmptyText}"
-                                       Foreground="#606060" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap"
                                        IsVisible="{Binding !PlaylistLibrary.HasPlaylists}"/>
 
                             <ListBox Grid.Row="1" Margin="0,6,0,0"
                                      ItemsSource="{Binding PlaylistLibrary.Playlists}"
                                      SelectedItem="{Binding PlaylistLibrary.SelectedPlaylist, Mode=TwoWay}"
                                      IsVisible="{Binding PlaylistLibrary.HasPlaylists}"
-                                     Background="#1e1e1e" BorderThickness="0" CornerRadius="6">
+                                     Background="{DynamicResource SurfaceBackground}" BorderThickness="0" CornerRadius="6">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="models:MusicPlaylist">
-                                        <TextBlock Text="{Binding Name}" FontSize="13" Foreground="#e0e0e0"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource TextPrimary}"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -472,12 +481,12 @@
                                      FontSize="13"
                                      Text="{Binding PlaylistLibrary.SelectedPlaylist.Name, Mode=TwoWay}"
                                      IsVisible="{Binding PlaylistLibrary.HasSelection}"
-                                     Background="#1e1e1e" BorderBrush="#2a2a2a" BorderThickness="1"
-                                     Foreground="#e0e0e0" Padding="8,5"/>
+                                     Background="{DynamicResource SurfaceBackground}" BorderBrush="{DynamicResource ControlBorder}" BorderThickness="1"
+                                     Foreground="{DynamicResource TextPrimary}" Padding="8,5"/>
 
                             <DockPanel Grid.Row="3" Margin="0,8,0,0" IsVisible="{Binding PlaylistLibrary.HasSelection}">
                                 <TextBlock DockPanel.Dock="Top" Text="{Binding LibraryHintText}"
-                                           Foreground="#606060" FontSize="11" Margin="0,0,0,4"/>
+                                           Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,0,0,4"/>
                                 <ScrollViewer>
                                     <ItemsControl ItemsSource="{Binding PlaylistLibrary.SelectedPlaylist.Items}">
                                         <ItemsControl.ItemTemplate>
@@ -486,11 +495,11 @@
                                                         DoubleTapped="OnLibraryItemDoubleTapped">
                                                     <Grid ColumnDefinitions="*, Auto" VerticalAlignment="Center">
                                                         <TextBlock Grid.Column="0" Text="{Binding Name}"
-                                                                   Foreground="#e0e0e0" FontSize="13" VerticalAlignment="Center"/>
+                                                                   Foreground="{DynamicResource TextPrimary}" FontSize="13" VerticalAlignment="Center"/>
                                                         <Border Grid.Column="1" Width="20" Height="20"
-                                                                Background="#404040" CornerRadius="10"
+                                                                Background="{DynamicResource DisabledBackground}" CornerRadius="10"
                                                                 Tapped="OnLibraryRemoveButtonTapped" Cursor="Hand" Opacity="0.6">
-                                                            <TextBlock Text="×" Foreground="#e0e0e0" FontWeight="Bold"
+                                                            <TextBlock Text="×" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold"
                                                                        FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
                                                     </Grid>
@@ -522,7 +531,7 @@
         <Style Selector="Button.tabBtn">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#a0a0a0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Padding" Value="10,4"/>
             <Setter Property="CornerRadius" Value="5"/>
@@ -530,56 +539,57 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.tabBtn:pointerover">
-            <Setter Property="Foreground" Value="#e0e0e0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         </Style>
         <Style Selector="Button.tabBtn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#252525"/>
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
         </Style>
         <Style Selector="Button.tabBtn.active">
-            <Setter Property="Foreground" Value="#1DB954"/>
-            <Setter Property="Background" Value="#1a1a1a"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentForeground}"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
         </Style>
         <Style Selector="Button.tabBtn.active:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1a1a1a"/>
+            <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
         </Style>
 
         <!-- Control button styles -->
         <Style Selector="Button.ctrlBtn">
-            <Setter Property="Background" Value="#3a3a3a"/>
+            <Setter Property="Background" Value="{DynamicResource ControlButtonBackground}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#d0d0d0"/>
+            <Setter Property="Foreground" Value="{DynamicResource CtrlButtonForeground}"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.ctrlBtn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#4a4a4a"/>
+            <Setter Property="Background" Value="{DynamicResource ControlHoverBackground}"/>
         </Style>
 
         <!-- Play button styles -->
         <Style Selector="Button.playBtn">
-            <Setter Property="Background" Value="#1DB954"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="Black"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.playBtn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#22e05b"/>
+            <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
         </Style>
 
         <!-- Mode button styles -->
         <Style Selector="Button.modeBtn">
-            <Setter Property="Background" Value="#2a2a2a"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#3a3a3a"/>
-            <Setter Property="Foreground" Value="#b0b0b0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ModeButtonForeground}"/>
             <Setter Property="Padding" Value="12,0"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.modeBtn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1DB954"/>
-            <Setter Property="BorderBrush" Value="#1DB954"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
         <Style Selector="Button.modeBtn:pointerover">
             <Setter Property="Foreground" Value="Black"/>
@@ -587,25 +597,25 @@
 
         <!-- Volume slider styles -->
         <Style Selector="Slider">
-            <Setter Property="Background" Value="#2a2a2a"/>
-            <Setter Property="Foreground" Value="#1DB954"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
         </Style>
 
         <!-- Search box styles -->
         <Style Selector="TextBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#e0e0e0"/>
-            <Setter Property="CaretBrush" Value="#1DB954"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
         </Style>
 
         <!-- Lyric line styles -->
         <Style Selector="TextBlock.lyricLine">
-            <Setter Property="Foreground" Value="#8a8a8a"/>
+            <Setter Property="Foreground" Value="{DynamicResource LyricForeground}"/>
             <Setter Property="FontSize" Value="13"/>
         </Style>
         <Style Selector="TextBlock.lyricLine.current">
-            <Setter Property="Foreground" Value="#1DB954"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="Bold"/>
         </Style>
@@ -617,15 +627,15 @@
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="Border.listItem:pointerover">
-            <Setter Property="Background" Value="#252525"/>
-            <Setter Property="BorderBrush" Value="#1DB954"/>
+            <Setter Property="Background" Value="{DynamicResource HoverBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         </Style>
 
         <!-- Update button styles -->
         <Style Selector="Button.updateBtn">
-            <Setter Property="Background" Value="#0a0a0a"/>
+            <Setter Property="Background" Value="{DynamicResource BannerButtonBackground}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#1DB954"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="14,5"/>
@@ -633,7 +643,8 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style Selector="Button.updateBtn:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1a1a1a"/>
+            <Setter Property="Background" Value="{DynamicResource BannerButtonHover}"/>
         </Style>
     </Window.Styles>
 </Window>
+

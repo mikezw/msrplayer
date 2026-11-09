@@ -8,6 +8,81 @@
         <local:ViewLocator/>
     </Application.DataTemplates>
 
+    <!-- Theme palette. Every color used by the views lives here; views refer to
+         these semantic keys, so switching themes (or adding future presets)
+         only touches this file. -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackground" Color="#121212"/>
+                    <SolidColorBrush x:Key="SurfaceBackground" Color="#1e1e1e"/>
+                    <SolidColorBrush x:Key="ElevatedBackground" Color="#1a1a1a"/>
+                    <SolidColorBrush x:Key="HoverBackground" Color="#252525"/>
+                    <SolidColorBrush x:Key="ControlBackground" Color="#2a2a2a"/>
+                    <SolidColorBrush x:Key="ControlButtonBackground" Color="#3a3a3a"/>
+                    <SolidColorBrush x:Key="ControlHoverBackground" Color="#4a4a4a"/>
+                    <SolidColorBrush x:Key="ControlBorder" Color="#2a2a2a"/>
+
+                    <SolidColorBrush x:Key="TextStrong" Color="#ffffff"/>
+                    <SolidColorBrush x:Key="TextPrimary" Color="#e0e0e0"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#a0a0a0"/>
+                    <SolidColorBrush x:Key="TextSecondaryMuted" Color="#909090"/>
+                    <SolidColorBrush x:Key="TextMuted" Color="#606060"/>
+                    <SolidColorBrush x:Key="TextDisabled" Color="#808080"/>
+                    <SolidColorBrush x:Key="LyricForeground" Color="#8a8a8a"/>
+                    <SolidColorBrush x:Key="ModeButtonForeground" Color="#b0b0b0"/>
+                    <SolidColorBrush x:Key="CtrlButtonForeground" Color="#d0d0d0"/>
+
+                    <SolidColorBrush x:Key="Accent" Color="#1db954"/>
+                    <SolidColorBrush x:Key="AccentHover" Color="#22e05b"/>
+                    <SolidColorBrush x:Key="AccentForeground" Color="#0a0a0a"/>
+                    <SolidColorBrush x:Key="ProgressTrack" Color="#1d7a3d"/>
+                    <SolidColorBrush x:Key="Danger" Color="#c0392b"/>
+                    <SolidColorBrush x:Key="DisabledBackground" Color="#404040"/>
+                    <SolidColorBrush x:Key="BadgeMutedBackground" Color="#555555"/>
+
+                    <SolidColorBrush x:Key="BannerButtonBackground" Color="#0a0a0a"/>
+                    <SolidColorBrush x:Key="BannerButtonHover" Color="#1a1a1a"/>
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackground" Color="#f4f5f7"/>
+                    <SolidColorBrush x:Key="SurfaceBackground" Color="#ffffff"/>
+                    <SolidColorBrush x:Key="ElevatedBackground" Color="#eef0f2"/>
+                    <SolidColorBrush x:Key="HoverBackground" Color="#e7e9ec"/>
+                    <SolidColorBrush x:Key="ControlBackground" Color="#eef0f2"/>
+                    <SolidColorBrush x:Key="ControlButtonBackground" Color="#e6e9ec"/>
+                    <SolidColorBrush x:Key="ControlHoverBackground" Color="#dfe3e7"/>
+                    <SolidColorBrush x:Key="ControlBorder" Color="#d9dde1"/>
+
+                    <SolidColorBrush x:Key="TextStrong" Color="#000000"/>
+                    <SolidColorBrush x:Key="TextPrimary" Color="#1b1d20"/>
+                    <SolidColorBrush x:Key="TextSecondary" Color="#5b6066"/>
+                    <SolidColorBrush x:Key="TextSecondaryMuted" Color="#7a8085"/>
+                    <SolidColorBrush x:Key="TextMuted" Color="#8a8f95"/>
+                    <SolidColorBrush x:Key="TextDisabled" Color="#9aa0a6"/>
+                    <SolidColorBrush x:Key="LyricForeground" Color="#6b7076"/>
+                    <SolidColorBrush x:Key="ModeButtonForeground" Color="#3c4043"/>
+                    <SolidColorBrush x:Key="CtrlButtonForeground" Color="#2f3337"/>
+
+                    <SolidColorBrush x:Key="Accent" Color="#148a3e"/>
+                    <SolidColorBrush x:Key="AccentHover" Color="#0f7534"/>
+                    <SolidColorBrush x:Key="AccentForeground" Color="#0a0a0a"/>
+                    <SolidColorBrush x:Key="ProgressTrack" Color="#8fd4b0"/>
+                    <SolidColorBrush x:Key="Danger" Color="#c62828"/>
+                    <SolidColorBrush x:Key="DisabledBackground" Color="#d8dade"/>
+                    <SolidColorBrush x:Key="BadgeMutedBackground" Color="#9aa0a6"/>
+
+                    <SolidColorBrush x:Key="BannerButtonBackground" Color="#0a0a0a"/>
+                    <SolidColorBrush x:Key="BannerButtonHover" Color="#1a1a1a"/>
+                </ResourceDictionary>
+
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
     </Application.Styles>

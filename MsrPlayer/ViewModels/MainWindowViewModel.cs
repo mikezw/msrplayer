@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -145,6 +147,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string LibraryHintText => _localizationService["Library_Hint"];
 
+    public string ThemeButtonText => _config.Theme switch
+    {
+        AppTheme.Light => _localizationService["Common_ThemeLight"],
+        AppTheme.Dark => _localizationService["Common_ThemeDark"],
+        _ => _localizationService["Common_ThemeSystem"]
+    };
+
     #endregion
 
     public string LoopModeText
@@ -207,6 +216,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _volume = _config.Volume;
         _currentMode = _config.PlayMode;
         _enableCache = _config.EnableCache;
+        ApplyTheme();
 
         _localizationService.LanguageChanged += OnLanguageChanged;
         _localizationService.ChangeLanguage(_config.Language);
@@ -252,6 +262,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(LibraryAddCurrentText));
         OnPropertyChanged(nameof(LibraryEmptyText));
         OnPropertyChanged(nameof(LibraryHintText));
+        OnPropertyChanged(nameof(ThemeButtonText));
 
         // Refresh the update banner too, but never while a download is running:
         // that view is owned by the download progress flow.
@@ -298,6 +309,39 @@ public partial class MainWindowViewModel : ViewModelBase
         _localizationService.ChangeLanguage(newLanguage);
         _config.Language = newLanguage;
         _configService.Save(_config);
+    }
+
+    /// <summary>
+    /// Cycles the color theme: follow system → light → dark.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        _config.Theme = _config.Theme switch
+        {
+            AppTheme.System => AppTheme.Light,
+            AppTheme.Light => AppTheme.Dark,
+            _ => AppTheme.System
+        };
+
+        _configService.Save(_config);
+        ApplyTheme();
+        OnPropertyChanged(nameof(ThemeButtonText));
+    }
+
+    private void ApplyTheme()
+    {
+        if (Application.Current == null)
+        {
+            return;
+        }
+
+        Application.Current.RequestedThemeVariant = _config.Theme switch
+        {
+            AppTheme.Light => ThemeVariant.Light,
+            AppTheme.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default
+        };
     }
 
     partial void OnVolumeChanged(double value)

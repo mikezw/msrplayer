@@ -59,6 +59,15 @@
   <data name="Common_Library" xml:space="preserve">
     <value>Playlists</value>
   </data>
+  <data name="Common_ThemeSystem" xml:space="preserve">
+    <value>🌓 System</value>
+  </data>
+  <data name="Common_ThemeLight" xml:space="preserve">
+    <value>☀ Light</value>
+  </data>
+  <data name="Common_ThemeDark" xml:space="preserve">
+    <value>🌙 Dark</value>
+  </data>
 
   <!-- Player modes -->
   <data name="Player_LoopSequence" xml:space="preserve">

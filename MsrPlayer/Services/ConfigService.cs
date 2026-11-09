@@ -57,6 +57,8 @@ public class PlayerConfig
     public bool EnableCache { get; set; } = true;
 
     public AppLanguage Language { get; set; } = AppLanguage.English;
+
+    public AppTheme Theme { get; set; } = AppTheme.System;
 }
 
 public enum PlayMode
