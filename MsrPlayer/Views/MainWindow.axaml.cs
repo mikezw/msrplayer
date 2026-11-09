@@ -4,10 +4,13 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MsrPlayer.Models;
 using MsrPlayer.ViewModels;
 using System;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 
@@ -16,6 +19,10 @@ namespace MsrPlayer.Views;
 public partial class MainWindow : Window
 {
     private bool _isUserSeekingProgress;
+
+    private readonly DispatcherTimer _lyricsScrollResumeTimer;
+    private LyricsViewModel? _lyricsViewModel;
+    private bool _lyricsAutoScrollPaused;
 
     public MainWindow()
     {
@@ -27,12 +34,101 @@ public partial class MainWindow : Window
         ProgressSlider.AddHandler(PointerPressedEvent, OnProgressSliderPointerPressed, RoutingStrategies.Tunnel);
         ProgressSlider.AddHandler(PointerReleasedEvent, OnProgressSliderPointerReleased, RoutingStrategies.Tunnel);
 
+        // Lyrics auto-scroll: follow the highlighted line, but let manual
+        // scrolling take over for a few seconds.
+        _lyricsScrollResumeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _lyricsScrollResumeTimer.Tick += OnLyricsScrollResumeTick;
+        LyricsScroller.AddHandler(PointerWheelChangedEvent, OnLyricsPointerWheel, RoutingStrategies.Bubble, handledEventsToo: true);
+        DataContextChanged += (_, _) => AttachLyricsWatcher();
+        Loaded += (_, _) => AttachLyricsWatcher();
+
         // Appends version number to title (release versions are injected via CI with -p:Version, local development is 0.0.0)
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         if (version is not null)
         {
             Title = $"Monster Siren Player v{version.Major}.{version.Minor}.{version.Build}";
         }
+    }
+
+    private void AttachLyricsWatcher()
+    {
+        if (_lyricsViewModel != null)
+        {
+            _lyricsViewModel.PropertyChanged -= OnLyricsPropertyChanged;
+            _lyricsViewModel.Rows.CollectionChanged -= OnLyricsRowsChanged;
+        }
+
+        _lyricsViewModel = (DataContext as MainWindowViewModel)?.Lyrics;
+
+        if (_lyricsViewModel != null)
+        {
+            _lyricsViewModel.PropertyChanged += OnLyricsPropertyChanged;
+            _lyricsViewModel.Rows.CollectionChanged += OnLyricsRowsChanged;
+        }
+    }
+
+    private void OnLyricsRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        // A new song replaces the lines: jump back to the top until the
+        // highlight moves to the current line.
+        LyricsScroller.Offset = new Vector(0, 0);
+    }
+
+    private void OnLyricsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LyricsViewModel.CurrentIndex))
+        {
+            ScrollToCurrentLyric();
+        }
+    }
+
+    private void ScrollToCurrentLyric()
+    {
+        if (_lyricsAutoScrollPaused || _lyricsViewModel == null)
+        {
+            return;
+        }
+
+        var index = _lyricsViewModel.CurrentIndex;
+        if (index < 0)
+        {
+            return;
+        }
+
+        var container = LyricsList.ContainerFromIndex(index);
+        if (container is not Control control)
+        {
+            return;
+        }
+
+        var viewportHeight = LyricsScroller.Viewport.Height;
+        if (viewportHeight <= 0 || control.Bounds.Height <= 0)
+        {
+            // Layout not ready yet; fall back to the minimal scroll.
+            control.BringIntoView();
+            return;
+        }
+
+        // Keep the highlighted line vertically centered. BringIntoView() only
+        // guarantees visibility, which parks the line at the bottom edge.
+        var centered = control.Bounds.Y - (viewportHeight - control.Bounds.Height) / 2;
+        var maxOffset = Math.Max(0, LyricsScroller.Extent.Height - viewportHeight);
+        LyricsScroller.Offset = new Vector(0, Math.Clamp(centered, 0, maxOffset));
+    }
+
+    private void OnLyricsPointerWheel(object? sender, PointerWheelEventArgs e)
+    {
+        // Manual scrolling wins: pause auto-follow for a few seconds.
+        _lyricsAutoScrollPaused = true;
+        _lyricsScrollResumeTimer.Stop();
+        _lyricsScrollResumeTimer.Start();
+    }
+
+    private void OnLyricsScrollResumeTick(object? sender, EventArgs e)
+    {
+        _lyricsScrollResumeTimer.Stop();
+        _lyricsAutoScrollPaused = false;
+        ScrollToCurrentLyric();
     }
 
     private void OnSongDoubleTapped(object? sender, TappedEventArgs e)

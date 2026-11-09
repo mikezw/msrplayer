@@ -290,28 +290,39 @@
                 </StackPanel>
             </Border>
 
-            <!-- Lyrics display area - fixed height -->
+            <!-- Lyrics display area: scrollable multi-line list with highlighted current line -->
             <Border DockPanel.Dock="Top"
                     Background="#1e1e1e"
                     CornerRadius="8"
                     Padding="12"
                     Margin="0,0,0,10"
-                    Height="100"
-                    IsVisible="{Binding HasLyrics}">
-                <StackPanel Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding LyricsTitle}"
+                    Height="150"
+                    IsVisible="{Binding Lyrics.HasLyrics}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="{Binding LyricsTitle}"
                                FontSize="11"
                                Foreground="#606060"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding CurrentLyricText}"
-                               FontSize="15"
-                               FontWeight="Bold"
-                               Foreground="#1DB954"
-                               TextWrapping="Wrap"
                                HorizontalAlignment="Center"
-                               TextAlignment="Center"
-                               MaxWidth="260"/>
-                </StackPanel>
+                               Margin="0,0,0,6"/>
+                    <ScrollViewer x:Name="LyricsScroller"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="LyricsList" ItemsSource="{Binding Lyrics.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LyricRow">
+                                    <TextBlock Text="{Binding Text}"
+                                               Classes="lyricLine"
+                                               Classes.current="{Binding IsCurrent}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,2"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
 
             <!-- Fill remaining space -->
@@ -474,6 +485,17 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="#e0e0e0"/>
             <Setter Property="CaretBrush" Value="#1DB954"/>
+        </Style>
+
+        <!-- Lyric line styles -->
+        <Style Selector="TextBlock.lyricLine">
+            <Setter Property="Foreground" Value="#8a8a8a"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="TextBlock.lyricLine.current">
+            <Setter Property="Foreground" Value="#1DB954"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="Bold"/>
         </Style>
 
         <!-- List item hover effect -->

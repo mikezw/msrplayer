@@ -55,7 +55,9 @@ public class NAudioPlayer : IAudioPlayer
 
     public NAudioPlayer()
     {
-        _positionTimer = new System.Timers.Timer(1000);
+        // 200ms keeps lyric highlighting and the progress bar responsive
+        // without flooding the UI thread.
+        _positionTimer = new System.Timers.Timer(200);
         _positionTimer.Elapsed += (_, _) => PositionChanged?.Invoke(this, EventArgs.Empty);
     }
 

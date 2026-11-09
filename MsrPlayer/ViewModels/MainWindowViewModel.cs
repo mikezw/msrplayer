@@ -20,13 +20,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IAudioPlayer _audioService;
     private readonly IPlaylistStore _playlistService;
     private readonly IConfigStore _configService;
-    private readonly LyricService _lyricService;
     private readonly ICacheStore _cacheService;
     private readonly UpdateService _updateService;
     private readonly ILocalizationService _localizationService;
     private PlayerConfig _config;
-    private List<LyricLine> _currentLyrics = new List<LyricLine>();
-    private int _currentLyricIndex = -1;
     private SongDetail? _currentSongDetail;
     private List<Song> _allSongs = new List<Song>();
     private UpdateInfo? _updateInfo;
@@ -76,15 +73,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _totalTimeText = "00:00";
 
     [ObservableProperty]
-    private ObservableCollection<LyricLine> _lyrics = new ObservableCollection<LyricLine>();
-
-    [ObservableProperty]
-    private string _currentLyricText = string.Empty;
-
-    [ObservableProperty]
-    private bool _hasLyrics;
-
-    [ObservableProperty]
     private bool _enableCache;
 
     [ObservableProperty]
@@ -108,6 +96,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>The source whose song list is currently shown in the left panel.</summary>
     [ObservableProperty]
     private IMusicSource? _selectedSource;
+
+    /// <summary>Lyrics panel state: rendered rows and the highlighted line.</summary>
+    public LyricsViewModel Lyrics { get; }
 
     #region Localized UI text properties
 
@@ -177,10 +168,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _audioService = audioService;
         _playlistService = playlistService;
         _configService = configService;
-        _lyricService = lyricService;
         _cacheService = cacheService;
         _updateService = updateService;
         _localizationService = localizationService;
+        Lyrics = new LyricsViewModel(lyricService);
 
         _config = _configService.Load();
         _volume = _config.Volume;
@@ -393,19 +384,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateCurrentLyric()
     {
-        if (_currentLyrics.Count == 0)
-        {
-            return;
-        }
-
-        var currentTime = _audioService.CurrentTime;
-        var newIndex = _lyricService.GetCurrentLyricIndex(_currentLyrics, currentTime);
-
-        if (newIndex >= 0 && newIndex < _currentLyrics.Count)
-        {
-            _currentLyricIndex = newIndex;
-            CurrentLyricText = _currentLyrics[newIndex].Text;
-        }
+        Lyrics.UpdatePosition(_audioService.CurrentTime);
     }
 
     private void UpdatePlayingIndicator(int newIndex)
@@ -754,10 +733,6 @@ public partial class MainWindowViewModel : ViewModelBase
             CurrentTimeText = "00:00";
             TotalTimeText = "00:00";
             Lyrics.Clear();
-            CurrentLyricText = string.Empty;
-            HasLyrics = false;
-            _currentLyrics.Clear();
-            _currentLyricIndex = -1;
         });
 
         try
@@ -783,21 +758,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
                     if (!string.IsNullOrEmpty(lrcContent))
                     {
-                        var parsedLyrics = _lyricService.ParseLrc(lrcContent);
-
                         await Dispatcher.UIThread.InvokeAsync(() =>
                         {
-                            _currentLyrics = parsedLyrics;
-                            Lyrics.Clear();
-                            foreach (var line in parsedLyrics)
-                            {
-                                Lyrics.Add(line);
-                            }
-                            HasLyrics = Lyrics.Count > 0;
-                            if (Lyrics.Count > 0)
-                            {
-                                CurrentLyricText = Lyrics[0].Text;
-                            }
+                            Lyrics.SetLrc(lrcContent);
                         });
                     }
                 }

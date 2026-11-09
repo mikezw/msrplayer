@@ -110,4 +110,44 @@ public class LyricServiceTests
         // Assert
         Assert.Equal(-1, index);
     }
+
+    [Fact]
+    public void ParseLrc_WithMultipleTimestampsOnOneLine_ExpandsEveryTimestamp()
+    {
+        var lyrics = _lyricService.ParseLrc("[00:01.00][00:05.00]重复句");
+
+        Assert.Equal(2, lyrics.Count);
+        Assert.Equal(TimeSpan.FromSeconds(1), lyrics[0].Time);
+        Assert.Equal(TimeSpan.FromSeconds(5), lyrics[1].Time);
+        Assert.All(lyrics, line => Assert.Equal("重复句", line.Text));
+    }
+
+    [Fact]
+    public void ParseLrc_TimestampWithoutFraction_MapsToWholeSeconds()
+    {
+        var lyrics = _lyricService.ParseLrc("[01:02]整句");
+
+        var line = Assert.Single(lyrics);
+        Assert.Equal(TimeSpan.FromSeconds(62), line.Time);
+        Assert.Equal("整句", line.Text);
+    }
+
+    [Fact]
+    public void ParseLrc_ThreeDigitFraction_UsesMilliseconds()
+    {
+        var lyrics = _lyricService.ParseLrc("[00:03.250]三个三");
+
+        var line = Assert.Single(lyrics);
+        Assert.Equal(TimeSpan.FromMilliseconds(3250), line.Time);
+    }
+
+    [Fact]
+    public void GetCurrentLyricIndex_BinarySearch_MatchesBoundaryBehaviour()
+    {
+        var lyrics = _lyricService.ParseLrc("[00:00.00]a\n[00:10.00]b\n[00:20.00]c");
+
+        Assert.Equal(0, _lyricService.GetCurrentLyricIndex(lyrics, TimeSpan.FromSeconds(9.9)));
+        Assert.Equal(1, _lyricService.GetCurrentLyricIndex(lyrics, TimeSpan.FromSeconds(10)));
+        Assert.Equal(2, _lyricService.GetCurrentLyricIndex(lyrics, TimeSpan.FromSeconds(99)));
+    }
 }
