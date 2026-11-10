@@ -199,9 +199,44 @@ public class CacheService : ICacheStore
 
         var extension = GetFileExtensionFromUrl(sourceUrl);
         var cachePath = Path.Combine(AudioCachePath, $"{Key(sourceId, cid)}.{extension}");
+        var tempPath = cachePath + ".tmp";
 
-        var audioData = await _httpClient.GetByteArrayAsync(sourceUrl);
-        await File.WriteAllBytesAsync(cachePath, audioData);
+        try
+        {
+            // Stream into a temp file and swap it in atomically, so an
+            // interrupted download never leaves a truncated file that
+            // HasAudioCache would accept as a valid cache.
+            using var response = await _httpClient.GetAsync(sourceUrl, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+
+            await using (var source = await response.Content.ReadAsStreamAsync())
+            await using (var target = File.Create(tempPath))
+            {
+                await source.CopyToAsync(target);
+            }
+
+            File.Move(tempPath, cachePath, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best effort: a leftover .tmp file is ignored by the cache lookups.
+        }
     }
 
     public bool HasSongDetailCache(string sourceId, string cid)

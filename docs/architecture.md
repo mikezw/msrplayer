@@ -178,9 +178,12 @@ UI 命令（PlayItem / Next / Prev / 播放结束事件）
 |------|------|
 | `%APPDATA%\MsrPlayer\config.json` | 音量、播放模式、缓存目录、缓存开关、语言、主题 |
 | `%APPDATA%\MsrPlayer\playlist.json` | 播放队列（`SourceId + Cid + Name + Artist`，可跨源） |
+| `%APPDATA%\MsrPlayer\playlists.json` | 歌单库（`MusicPlaylist` 列表 + schema 版本；首次启动从旧 `playlist.json` 迁移出「我的收藏」，队列文件保持不动） |
 | `%APPDATA%\MsrPlayer\cache\*` | 见 §4 |
 
-读写均 try/catch 容错；写入失败静默降级（Phase 4 可补原子写）。
+- 配置/队列/歌单写入均 try/catch 容错，写入失败静默降级；
+- 歌单库使用临时文件 + 原子替换写入；缓存音频先写 `.tmp` 再原子替换，不会留下被误判为有效的半成品；
+- 音量滑块拖动时写盘做 600ms 防抖，避免每次 tick 都写 `config.json`。
 
 ## 8. 本地化
 
@@ -257,8 +260,8 @@ Program.Main
 
 ## 13. 与演进路线的关系
 
-- **Phase 2**：歌词多行滚动 —— 复用 `LyricService`，新增歌词行展示与跟随；
-- **Phase 3**：歌单系统 —— `PlaylistItem` 已带 `SourceId`，歌单可直接复用复合身份；
-- **Phase 4**：缓存原子写、`UpdateCache` 时序、托盘兜底、文档收尾。
+- **Phase 2（已完成）**：歌词多行滚动 —— `LyricService` 解析增强 + `LyricsViewModel` + 居中跟随；
+- **Phase 3（已完成）**：歌单系统 —— `MusicPlaylist` / `PlaylistLibraryService`，队列与歌单分离，旧队列一次性迁移为「我的收藏」；
+- **Phase 4（已完成）**：缓存原子写、`UpdateCache` 时序、托盘兜底、音量写盘防抖、文档收尾。
 
 新增任何数据源/播放引擎，只需实现对应接口并在 `App.axaml.cs` 注册，上层无需改动。

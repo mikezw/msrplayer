@@ -38,6 +38,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// position pushes are suppressed so the thumb does not fight the drag.</summary>
     private bool _isUserSeeking;
 
+    /// <summary>Debounces config writes while the volume slider is dragged.</summary>
+    private DispatcherTimer? _configSaveTimer;
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
@@ -366,7 +369,23 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _audioService.Volume = (float)(value / 100f);
         _config.Volume = value;
-        _configService.Save(_config);
+
+        // Dragging the slider fires many updates; persist after the user stops
+        // moving instead of writing config.json on every tick.
+        _configSaveTimer ??= CreateConfigSaveTimer();
+        _configSaveTimer.Stop();
+        _configSaveTimer.Start();
+    }
+
+    private DispatcherTimer CreateConfigSaveTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            _configService.Save(_config);
+        };
+        return timer;
     }
 
     partial void OnCurrentModeChanged(PlayMode value)

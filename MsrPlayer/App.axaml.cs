@@ -25,6 +25,7 @@ public partial class App : Application
     private NativeMenuItem? _showItem;
     private NativeMenuItem? _updateItem;
     private NativeMenuItem? _exitItem;
+    private bool _hideToTray;
 
     public override void Initialize()
     {
@@ -117,6 +118,10 @@ public partial class App : Application
                 var localizationService = _services!.GetRequiredService<ILocalizationService>();
                 localizationService.LanguageChanged += (_, _) => UpdateTrayMenuTexts();
                 UpdateTrayMenuTexts();
+
+                // Without a tray icon the window could never be restored after
+                // hiding, so closing must exit instead of hiding.
+                _hideToTray = true;
             }
         }
         catch (Exception ex)
@@ -178,6 +183,12 @@ public partial class App : Application
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (!_hideToTray)
+        {
+            // No tray icon exists to bring the window back; let it close.
+            return;
+        }
+
         e.Cancel = true;
         _mainWindow?.Hide();
     }
