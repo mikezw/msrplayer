@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,6 +11,7 @@ using MsrPlayer.Models;
 using MsrPlayer.Services;
 using MsrPlayer.ViewModels;
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
@@ -132,14 +134,13 @@ public partial class MainWindow : Window
         ScrollToCurrentLyric();
     }
 
-    private void OnSongDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnSongsListDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is Border border && border.DataContext is Song song)
+        if (sender is ListBox list
+            && list.SelectedItem is Song song
+            && DataContext is MainWindowViewModel vm)
         {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                vm.AddToPlaylistCommand.Execute(song);
-            }
+            vm.AddToPlaylistCommand.Execute(song);
         }
     }
 
@@ -158,14 +159,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnPlaylistItemDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnQueueListDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is Border border && border.DataContext is PlaylistItem item)
+        if (sender is ListBox list
+            && list.SelectedItem is PlaylistItem item
+            && DataContext is MainWindowViewModel vm)
         {
-            if (DataContext is MainWindowViewModel vm)
-            {
-                vm.PlayItemCommand.Execute(item);
-            }
+            vm.PlayItemCommand.Execute(item);
         }
     }
 
@@ -220,15 +220,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnSongRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    private void OnSongsListContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is Control control
-            && control.DataContext is Song song
-            && DataContext is MainWindowViewModel vm)
+        if (sender is not ListBox list
+            || e.Source is not Control source
+            || source.DataContext is not Song song
+            || DataContext is not MainWindowViewModel vm)
         {
-            OpenSongMenu(vm, control, song);
-            e.Handled = true;
+            return;
         }
+
+        // Right-click selects the row; the ListBox selection provides the
+        // persistent highlight, then the menu acts on that selected song.
+        list.SelectedItem = song;
+        vm.SelectedSong = song;
+        OpenSongMenu(vm, source, song);
+        e.Handled = true;
     }
 
     private void OnSongMenuTapped(object? sender, TappedEventArgs e)
@@ -237,22 +244,67 @@ public partial class MainWindow : Window
             && control.FindAncestorOfType<Border>()?.DataContext is Song song
             && DataContext is MainWindowViewModel vm)
         {
+            SongsList.SelectedItem = song;
+            vm.SelectedSong = song;
             OpenSongMenu(vm, control, song);
             e.Handled = true;
         }
     }
 
-    private void OnQueueRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    private void OnQueueListContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is Control control
-            && control.DataContext is PlaylistItem item
-            && DataContext is MainWindowViewModel vm)
+        if (sender is not ListBox list
+            || e.Source is not Control source
+            || source.DataContext is not PlaylistItem item
+            || DataContext is not MainWindowViewModel vm)
         {
-            var menu = new ContextMenu();
-            menu.Items.Add(BuildAddToPlaylistMenu(vm, item));
-            menu.Open(control);
-            e.Handled = true;
+            return;
         }
+
+        list.SelectedItem = item;
+        vm.SelectedQueueItem = item;
+
+        var menu = new ContextMenu();
+        OpenBelowPointer(menu);
+        menu.Items.Add(BuildAddToPlaylistMenu(vm, item));
+        OpenMenuLater(menu, source);
+        e.Handled = true;
+    }
+
+    private void OnPlaylistLibraryContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.Source is not Control source
+            || source.DataContext is not MusicPlaylist playlist
+            || DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        // Right-click selects the playlist row through the ListBox selection.
+        if (sender is ListBox list)
+        {
+            list.SelectedItem = playlist;
+        }
+
+        vm.PlaylistLibrary.SelectedPlaylist = playlist;
+
+        var menu = new ContextMenu();
+        OpenBelowPointer(menu);
+
+        var playAll = new MenuItem { Header = vm.MenuPlayAllText };
+        playAll.Click += (_, _) => vm.PlayPlaylist(playlist);
+        menu.Items.Add(playAll);
+
+        var load = new MenuItem { Header = vm.LibraryLoadToQueueText };
+        load.Click += (_, _) => vm.LoadPlaylist(playlist);
+        menu.Items.Add(load);
+
+        var delete = new MenuItem { Header = vm.MenuDeletePlaylistText };
+        delete.Click += (_, _) => vm.DeletePlaylist(playlist);
+        menu.Items.Add(delete);
+
+        OpenMenuLater(menu, source);
+        e.Handled = true;
     }
 
     private void OnPlaylistLibraryDoubleTapped(object? sender, TappedEventArgs e)
@@ -290,6 +342,7 @@ public partial class MainWindow : Window
     private void OpenSongMenu(MainWindowViewModel vm, Control anchor, Song song)
     {
         var menu = new ContextMenu();
+        OpenBelowPointer(menu);
 
         var playNow = new MenuItem { Header = vm.MenuPlayNowText };
         playNow.Click += (_, _) => vm.PlaySongNow(song);
@@ -300,7 +353,29 @@ public partial class MainWindow : Window
         menu.Items.Add(queue);
 
         menu.Items.Add(BuildAddToPlaylistMenu(vm, ToPlaylistItem(song)));
-        menu.Open(anchor);
+        OpenMenuLater(menu, anchor);
+    }
+
+    /// <summary>
+    /// Opens context menus slightly below the pointer. A popup exactly under the
+    /// cursor takes the mouse-over away from the row (Avalonia clears
+    /// :pointerover when a popup window appears), which made the hover
+    /// highlight vanish on right-click.
+    /// </summary>
+    private static void OpenBelowPointer(ContextMenu menu)
+    {
+        menu.Placement = PlacementMode.Pointer;
+        menu.VerticalOffset = 26;
+        menu.HorizontalOffset = 6;
+    }
+
+    /// <summary>
+    /// Opens the menu after the current input event has finished, so the same
+    /// click cannot immediately dismiss the popup.
+    /// </summary>
+    private static void OpenMenuLater(ContextMenu menu, Control anchor)
+    {
+        Dispatcher.UIThread.Post(() => menu.Open(anchor), DispatcherPriority.Background);
     }
 
     private static PlaylistItem ToPlaylistItem(Song song) => new()

@@ -5,7 +5,7 @@ using Velopack.Sources;
 
 namespace MsrPlayer.Services;
 
-public class UpdateService
+public class UpdateService : IUpdateService
 {
     private const string GithubRepoUrl = "https://github.com/mikezw/msrplayer";
 

@@ -23,7 +23,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IPlaylistStore _playlistService;
     private readonly IConfigStore _configService;
     private readonly ICacheStore _cacheService;
-    private readonly UpdateService _updateService;
+    private readonly IUpdateService _updateService;
     private readonly ILocalizationService _localizationService;
     private PlayerConfig _config;
     private SongDetail? _currentSongDetail;
@@ -47,8 +47,16 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<Song> _songs = new ObservableCollection<Song>();
 
+    /// <summary>Row selected in the song list (ListBox selection).</summary>
+    [ObservableProperty]
+    private Song? _selectedSong;
+
     [ObservableProperty]
     private ObservableCollection<PlaylistItem> _playlist = new ObservableCollection<PlaylistItem>();
+
+    /// <summary>Row selected in the playback queue (ListBox selection).</summary>
+    [ObservableProperty]
+    private PlaylistItem? _selectedQueueItem;
 
     [ObservableProperty]
     private int _currentIndex = -1;
@@ -203,7 +211,7 @@ public partial class MainWindowViewModel : ViewModelBase
         LyricService lyricService,
         ICacheStore cacheService,
         IPlaylistLibraryStore playlistLibraryStore,
-        UpdateService updateService,
+        IUpdateService updateService,
         ILocalizationService localizationService)
     {
         _sources = sources.ToList();

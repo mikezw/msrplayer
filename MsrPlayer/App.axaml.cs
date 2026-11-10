@@ -44,7 +44,7 @@ public partial class App : Application
         services.AddSingleton<IPlaylistLibraryStore, PlaylistLibraryService>();
         services.AddSingleton<IConfigStore, ConfigService>();
         services.AddSingleton<LyricService>();
-        services.AddSingleton<UpdateService>();
+        services.AddSingleton<IUpdateService, UpdateService>();
         services.AddSingleton<ILocalizationService, LocalizationService>();
         services.AddSingleton<MainWindowViewModel>();
         _services = services.BuildServiceProvider();
