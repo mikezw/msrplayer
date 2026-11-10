@@ -1,10 +1,9 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MsrPlayer.Models;
@@ -265,7 +264,7 @@ public partial class MainWindow : Window
         vm.SelectedQueueItem = item;
 
         var menu = new ContextMenu();
-        OpenBelowPointer(menu);
+        OpenAtPointer(menu);
         menu.Items.Add(BuildAddToPlaylistMenu(vm, item));
         OpenMenuLater(menu, source);
         e.Handled = true;
@@ -289,7 +288,7 @@ public partial class MainWindow : Window
         vm.PlaylistLibrary.SelectedPlaylist = playlist;
 
         var menu = new ContextMenu();
-        OpenBelowPointer(menu);
+        OpenAtPointer(menu);
 
         var playAll = new MenuItem { Header = vm.MenuPlayAllText };
         playAll.Click += (_, _) => vm.PlayPlaylist(playlist);
@@ -342,7 +341,7 @@ public partial class MainWindow : Window
     private void OpenSongMenu(MainWindowViewModel vm, Control anchor, Song song)
     {
         var menu = new ContextMenu();
-        OpenBelowPointer(menu);
+        OpenAtPointer(menu);
 
         var playNow = new MenuItem { Header = vm.MenuPlayNowText };
         playNow.Click += (_, _) => vm.PlaySongNow(song);
@@ -356,17 +355,9 @@ public partial class MainWindow : Window
         OpenMenuLater(menu, anchor);
     }
 
-    /// <summary>
-    /// Opens context menus slightly below the pointer. A popup exactly under the
-    /// cursor takes the mouse-over away from the row (Avalonia clears
-    /// :pointerover when a popup window appears), which made the hover
-    /// highlight vanish on right-click.
-    /// </summary>
-    private static void OpenBelowPointer(ContextMenu menu)
+    private static void OpenAtPointer(ContextMenu menu)
     {
         menu.Placement = PlacementMode.Pointer;
-        menu.VerticalOffset = 26;
-        menu.HorizontalOffset = 6;
     }
 
     /// <summary>
@@ -404,22 +395,11 @@ public partial class MainWindow : Window
         return parent;
     }
 
-    private async void OnCacheSettingsTapped(object? sender, TappedEventArgs e)
+    private void OnSettingsTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm)
+        if (DataContext is MainWindowViewModel viewModel)
         {
-            var storageProvider = StorageProvider;
-            var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = vm.SelectCacheDirectoryTitle,
-                AllowMultiple = false
-            });
-
-            if (folders.Count > 0)
-            {
-                var folderPath = folders[0].Path.LocalPath;
-                vm.SetCacheDirectory(folderPath);
-            }
+            _ = new SettingsWindow { DataContext = viewModel.Settings }.ShowDialog(this);
         }
     }
 

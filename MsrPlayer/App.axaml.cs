@@ -43,6 +43,7 @@ public partial class App : Application
         services.AddSingleton<IPlaylistStore, PlaylistService>();
         services.AddSingleton<IPlaylistLibraryStore, PlaylistLibraryService>();
         services.AddSingleton<IConfigStore, ConfigService>();
+        services.AddSingleton<SettingsService>();
         services.AddSingleton<LyricService>();
         services.AddSingleton<IUpdateService, UpdateService>();
         services.AddSingleton<ILocalizationService, LocalizationService>();

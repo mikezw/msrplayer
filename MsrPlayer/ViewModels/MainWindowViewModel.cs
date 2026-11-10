@@ -21,11 +21,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IReadOnlyList<IMusicSource> _sources;
     private readonly IAudioPlayer _audioService;
     private readonly IPlaylistStore _playlistService;
-    private readonly IConfigStore _configService;
     private readonly ICacheStore _cacheService;
     private readonly IUpdateService _updateService;
     private readonly ILocalizationService _localizationService;
-    private PlayerConfig _config;
+    private readonly SettingsService _settings;
     private SongDetail? _currentSongDetail;
     private List<Song> _allSongs = new List<Song>();
     private UpdateInfo? _updateInfo;
@@ -116,6 +115,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>User playlists (separate from the playback queue).</summary>
     public PlaylistLibraryViewModel PlaylistLibrary { get; }
 
+    /// <summary>Settings window state (theme, cache directory, future options).</summary>
+    public SettingsViewModel Settings { get; }
+
     /// <summary>True while the queue panel is shown in the right column.</summary>
     [ObservableProperty]
     private bool _isQueueTabActive = true;
@@ -138,10 +140,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string PlaylistHint => _localizationService["Common_PlaylistHint"];
 
-    public string LanguageButtonText => _localizationService["Common_LanguageButton"];
-
-    public string SelectCacheDirectoryTitle => _localizationService["Common_SelectCacheDirectory"];
-
     public string QueueTabTitle => _localizationService["Common_Queue"];
 
     public string LibraryTabTitle => _localizationService["Common_Library"];
@@ -157,13 +155,6 @@ public partial class MainWindowViewModel : ViewModelBase
     public string LibraryEmptyText => _localizationService["Library_Empty"];
 
     public string LibraryHintText => _localizationService["Library_Hint"];
-
-    public string ThemeButtonText => _config.Theme switch
-    {
-        AppTheme.Light => _localizationService["Common_ThemeLight"],
-        AppTheme.Dark => _localizationService["Common_ThemeDark"],
-        _ => _localizationService["Common_ThemeSystem"]
-    };
 
     public string MenuPlayNowText => _localizationService["Menu_PlayNow"];
 
@@ -207,7 +198,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IEnumerable<IMusicSource> sources,
         IAudioPlayer audioService,
         IPlaylistStore playlistService,
-        IConfigStore configService,
+        SettingsService settings,
         LyricService lyricService,
         ICacheStore cacheService,
         IPlaylistLibraryStore playlistLibraryStore,
@@ -225,7 +216,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _audioService = audioService;
         _playlistService = playlistService;
-        _configService = configService;
+        _settings = settings;
         _cacheService = cacheService;
         _updateService = updateService;
         _localizationService = localizationService;
@@ -235,20 +226,23 @@ public partial class MainWindowViewModel : ViewModelBase
         PlaylistLibrary.LoadToQueueRequested += (_, playlist) => LoadPlaylist(playlist);
         PlaylistLibrary.PlayRequested += (_, item) => PlayPlaylistItem(item);
 
-        _config = _configService.Load();
-        _volume = _config.Volume;
-        _currentMode = _config.PlayMode;
-        _enableCache = _config.EnableCache;
-        ApplyTheme();
+        var config = _settings.Value;
+        _volume = config.Volume;
+        _currentMode = config.PlayMode;
+        _enableCache = config.EnableCache;
 
         _localizationService.LanguageChanged += OnLanguageChanged;
-        _localizationService.ChangeLanguage(_config.Language);
+        _localizationService.ChangeLanguage(config.Language);
         RefreshLocalizedTexts();
 
-        if (!string.IsNullOrEmpty(_config.CacheDirectory))
+        if (!string.IsNullOrEmpty(config.CacheDirectory))
         {
-            _cacheService.CacheDirectory = _config.CacheDirectory;
+            _cacheService.CacheDirectory = config.CacheDirectory;
         }
+
+        // Owns the settings window state; applies the saved theme in its ctor.
+        Settings = new SettingsViewModel(_settings, cacheService, localizationService, updateService);
+        Settings.CacheDirectoryChanged += (_, _) => UpdateCacheStatus();
 
         _audioService.PlaybackEnded += OnPlaybackEnded;
         _audioService.StateChanged += OnStateChanged;
@@ -275,8 +269,6 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(LyricsTitle));
         OnPropertyChanged(nameof(PlaylistTitle));
         OnPropertyChanged(nameof(PlaylistHint));
-        OnPropertyChanged(nameof(LanguageButtonText));
-        OnPropertyChanged(nameof(SelectCacheDirectoryTitle));
         OnPropertyChanged(nameof(QueueTabTitle));
         OnPropertyChanged(nameof(LibraryTabTitle));
         OnPropertyChanged(nameof(LibraryNewText));
@@ -285,7 +277,6 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(LibraryAddCurrentText));
         OnPropertyChanged(nameof(LibraryEmptyText));
         OnPropertyChanged(nameof(LibraryHintText));
-        OnPropertyChanged(nameof(ThemeButtonText));
         OnPropertyChanged(nameof(MenuPlayNowText));
         OnPropertyChanged(nameof(MenuAddToQueueText));
         OnPropertyChanged(nameof(MenuAddToPlaylistText));
@@ -328,55 +319,10 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsLibraryTabActive));
     }
 
-    [RelayCommand]
-    private void ToggleLanguage()
-    {
-        var newLanguage = _config.Language == AppLanguage.English
-            ? AppLanguage.ChineseSimplified
-            : AppLanguage.English;
-
-        _localizationService.ChangeLanguage(newLanguage);
-        _config.Language = newLanguage;
-        _configService.Save(_config);
-    }
-
-    /// <summary>
-    /// Cycles the color theme: follow system → light → dark.
-    /// </summary>
-    [RelayCommand]
-    private void ToggleTheme()
-    {
-        _config.Theme = _config.Theme switch
-        {
-            AppTheme.System => AppTheme.Light,
-            AppTheme.Light => AppTheme.Dark,
-            _ => AppTheme.System
-        };
-
-        _configService.Save(_config);
-        ApplyTheme();
-        OnPropertyChanged(nameof(ThemeButtonText));
-    }
-
-    private void ApplyTheme()
-    {
-        if (Application.Current == null)
-        {
-            return;
-        }
-
-        Application.Current.RequestedThemeVariant = _config.Theme switch
-        {
-            AppTheme.Light => ThemeVariant.Light,
-            AppTheme.Dark => ThemeVariant.Dark,
-            _ => ThemeVariant.Default
-        };
-    }
-
     partial void OnVolumeChanged(double value)
     {
         _audioService.Volume = (float)(value / 100f);
-        _config.Volume = value;
+        _settings.Value.Volume = value;
 
         // Dragging the slider fires many updates; persist after the user stops
         // moving instead of writing config.json on every tick.
@@ -391,22 +337,22 @@ public partial class MainWindowViewModel : ViewModelBase
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            _configService.Save(_config);
+            _settings.Save();
         };
         return timer;
     }
 
     partial void OnCurrentModeChanged(PlayMode value)
     {
-        _config.PlayMode = value;
-        _configService.Save(_config);
+        _settings.Value.PlayMode = value;
+        _settings.Save();
         OnPropertyChanged(nameof(LoopModeText));
     }
 
     partial void OnEnableCacheChanged(bool value)
     {
-        _config.EnableCache = value;
-        _configService.Save(_config);
+        _settings.Value.EnableCache = value;
+        _settings.Save();
         OnPropertyChanged(nameof(CacheModeText));
         StatusText = value
             ? _localizationService["Status_CacheModeEnabled"]
@@ -457,15 +403,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ShowLibraryTab()
     {
         IsQueueTabActive = false;
-    }
-
-    public void SetCacheDirectory(string path)
-    {
-        _config.CacheDirectory = path;
-        _configService.Save(_config);
-        _cacheService.CacheDirectory = path;
-        UpdateCacheStatus();
-        StatusText = _localizationService.Format("Status_CacheDirectorySet", path);
     }
 
     private string FormatTime(TimeSpan time)
