@@ -78,6 +78,12 @@ public partial class PlaylistLibraryViewModel : ViewModelBase
     [RelayCommand]
     private void CreatePlaylist()
     {
+        CreateNewPlaylist();
+    }
+
+    /// <summary>Creates a playlist with a generated name and selects it.</summary>
+    public MusicPlaylist CreateNewPlaylist()
+    {
         var playlist = new MusicPlaylist
         {
             Name = string.Format(_localizationService["Library_DefaultName"], Playlists.Count + 1)
@@ -86,18 +92,27 @@ public partial class PlaylistLibraryViewModel : ViewModelBase
         Playlists.Add(playlist);
         SelectedPlaylist = playlist;
         Save();
+        return playlist;
     }
 
     [RelayCommand]
     private void DeleteSelectedPlaylist()
     {
-        if (SelectedPlaylist == null)
+        if (SelectedPlaylist != null)
+        {
+            DeletePlaylist(SelectedPlaylist);
+        }
+    }
+
+    public void DeletePlaylist(MusicPlaylist playlist)
+    {
+        var index = Playlists.IndexOf(playlist);
+        if (index < 0)
         {
             return;
         }
 
-        var index = Playlists.IndexOf(SelectedPlaylist);
-        Playlists.Remove(SelectedPlaylist);
+        Playlists.Remove(playlist);
         SelectedPlaylist = Playlists.Count > 0
             ? Playlists[Math.Clamp(index, 0, Playlists.Count - 1)]
             : null;
@@ -143,25 +158,28 @@ public partial class PlaylistLibraryViewModel : ViewModelBase
     /// </summary>
     public bool AddItem(PlaylistItem item)
     {
-        if (SelectedPlaylist == null)
-        {
-            return false;
-        }
+        return SelectedPlaylist != null && AddItemTo(SelectedPlaylist, item);
+    }
 
+    /// <summary>
+    /// Adds an item to a specific playlist. Returns false when it is already there.
+    /// </summary>
+    public bool AddItemTo(MusicPlaylist playlist, PlaylistItem item)
+    {
         var sourceId = string.IsNullOrEmpty(item.SourceId) ? MonsterSirenSource.SourceId : item.SourceId;
-        if (SelectedPlaylist.Items.Any(i => i.Cid == item.Cid && i.SourceId == sourceId))
+        if (playlist.Items.Any(i => i.Cid == item.Cid && i.SourceId == sourceId))
         {
             return false;
         }
 
-        SelectedPlaylist.Items.Add(new PlaylistItem
+        playlist.Items.Add(new PlaylistItem
         {
             SourceId = sourceId,
             Cid = item.Cid,
             Name = item.Name,
             Artist = item.Artist
         });
-        SelectedPlaylist.UpdatedAt = DateTime.Now;
+        playlist.UpdatedAt = DateTime.Now;
         Save();
         return true;
     }

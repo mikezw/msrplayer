@@ -154,6 +154,18 @@ public partial class MainWindowViewModel : ViewModelBase
         _ => _localizationService["Common_ThemeSystem"]
     };
 
+    public string MenuPlayNowText => _localizationService["Menu_PlayNow"];
+
+    public string MenuAddToQueueText => _localizationService["Menu_AddToQueue"];
+
+    public string MenuAddToPlaylistText => _localizationService["Menu_AddToPlaylist"];
+
+    public string MenuPlayAllText => _localizationService["Menu_PlayAll"];
+
+    public string MenuNewPlaylistText => _localizationService["Library_New"];
+
+    public string MenuDeletePlaylistText => _localizationService["Menu_DeletePlaylist"];
+
     #endregion
 
     public string LoopModeText
@@ -209,7 +221,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Lyrics = new LyricsViewModel(lyricService);
 
         PlaylistLibrary = new PlaylistLibraryViewModel(playlistLibraryStore, localizationService);
-        PlaylistLibrary.LoadToQueueRequested += (_, playlist) => LoadPlaylistToQueue(playlist);
+        PlaylistLibrary.LoadToQueueRequested += (_, playlist) => LoadPlaylist(playlist);
         PlaylistLibrary.PlayRequested += (_, item) => PlayPlaylistItem(item);
 
         _config = _configService.Load();
@@ -263,6 +275,12 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(LibraryEmptyText));
         OnPropertyChanged(nameof(LibraryHintText));
         OnPropertyChanged(nameof(ThemeButtonText));
+        OnPropertyChanged(nameof(MenuPlayNowText));
+        OnPropertyChanged(nameof(MenuAddToQueueText));
+        OnPropertyChanged(nameof(MenuAddToPlaylistText));
+        OnPropertyChanged(nameof(MenuPlayAllText));
+        OnPropertyChanged(nameof(MenuNewPlaylistText));
+        OnPropertyChanged(nameof(MenuDeletePlaylistText));
 
         // Refresh the update banner too, but never while a download is running:
         // that view is owned by the download progress flow.
@@ -791,7 +809,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>Replaces the playback queue with the items of a playlist.</summary>
-    private void LoadPlaylistToQueue(MusicPlaylist playlist)
+    public void LoadPlaylist(MusicPlaylist playlist)
     {
         Playlist.Clear();
 
@@ -834,6 +852,56 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _ = PlaySongAtIndex(Playlist.IndexOf(queueItem));
     }
+
+    /// <summary>Plays a song from the song list directly.</summary>
+    public void PlaySongNow(Song song)
+    {
+        PlayPlaylistItem(ToQueueItem(song));
+    }
+
+    /// <summary>Queues a song from the song list.</summary>
+    public void QueueSong(Song song)
+    {
+        AddToPlaylistCommand.Execute(song);
+    }
+
+    /// <summary>Adds a song or queue item to a specific playlist.</summary>
+    public void AddItemToPlaylist(PlaylistItem item, MusicPlaylist playlist)
+    {
+        StatusText = PlaylistLibrary.AddItemTo(playlist, item)
+            ? _localizationService.Format("Status_AddedToLibrary", item.Name)
+            : _localizationService.Format("Status_AlreadyInLibrary", item.Name);
+    }
+
+    /// <summary>Creates a playlist and adds the item to it.</summary>
+    public void AddItemToNewPlaylist(PlaylistItem item)
+    {
+        AddItemToPlaylist(item, PlaylistLibrary.CreateNewPlaylist());
+    }
+
+    /// <summary>Loads a playlist into the queue and starts playing it.</summary>
+    public void PlayPlaylist(MusicPlaylist playlist)
+    {
+        LoadPlaylist(playlist);
+
+        if (Playlist.Count > 0)
+        {
+            _ = PlaySongAtIndex(0);
+        }
+    }
+
+    public void DeletePlaylist(MusicPlaylist playlist)
+    {
+        PlaylistLibrary.DeletePlaylist(playlist);
+    }
+
+    private static PlaylistItem ToQueueItem(Song song) => new()
+    {
+        SourceId = string.IsNullOrEmpty(song.SourceId) ? MonsterSirenSource.SourceId : song.SourceId,
+        Cid = song.Cid,
+        Name = song.Name,
+        Artist = song.ArtistDisplay
+    };
 
     private async Task<SongDetail?> GetSongDetailWithCache(IMusicSource source, string cid)
     {

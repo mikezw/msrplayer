@@ -206,6 +206,21 @@
   <data name="Library_Hint" xml:space="preserve">
     <value>Double-click to play · × removes from playlist</value>
   </data>
+  <data name="Menu_PlayNow" xml:space="preserve">
+    <value>Play now</value>
+  </data>
+  <data name="Menu_AddToQueue" xml:space="preserve">
+    <value>Add to queue</value>
+  </data>
+  <data name="Menu_AddToPlaylist" xml:space="preserve">
+    <value>Add to playlist</value>
+  </data>
+  <data name="Menu_PlayAll" xml:space="preserve">
+    <value>Play all</value>
+  </data>
+  <data name="Menu_DeletePlaylist" xml:space="preserve">
+    <value>Delete playlist</value>
+  </data>
 
   <!-- Update messages -->
   <data name="Update_Checking" xml:space="preserve">

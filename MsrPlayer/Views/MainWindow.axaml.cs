@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MsrPlayer.Models;
+using MsrPlayer.Services;
 using MsrPlayer.ViewModels;
 using System;
 using System.Collections.Specialized;
@@ -217,6 +218,115 @@ public partial class MainWindow : Window
         {
             vm.RemoveLibraryItem(item);
         }
+    }
+
+    private void OnSongRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control control
+            && control.DataContext is Song song
+            && DataContext is MainWindowViewModel vm)
+        {
+            OpenSongMenu(vm, control, song);
+            e.Handled = true;
+        }
+    }
+
+    private void OnSongMenuTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control control
+            && control.FindAncestorOfType<Border>()?.DataContext is Song song
+            && DataContext is MainWindowViewModel vm)
+        {
+            OpenSongMenu(vm, control, song);
+            e.Handled = true;
+        }
+    }
+
+    private void OnQueueRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is Control control
+            && control.DataContext is PlaylistItem item
+            && DataContext is MainWindowViewModel vm)
+        {
+            var menu = new ContextMenu();
+            menu.Items.Add(BuildAddToPlaylistMenu(vm, item));
+            menu.Open(control);
+            e.Handled = true;
+        }
+    }
+
+    private void OnPlaylistLibraryDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is ListBox list
+            && list.SelectedItem is MusicPlaylist playlist
+            && DataContext is MainWindowViewModel vm)
+        {
+            vm.PlayPlaylist(playlist);
+        }
+    }
+
+    private void OnPlaylistPlayButtonTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Border button
+            && button.DataContext is MusicPlaylist playlist
+            && DataContext is MainWindowViewModel vm)
+        {
+            vm.PlayPlaylist(playlist);
+            e.Handled = true;
+        }
+    }
+
+    private void OnPlaylistDeleteButtonTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Border button
+            && button.DataContext is MusicPlaylist playlist
+            && DataContext is MainWindowViewModel vm)
+        {
+            vm.DeletePlaylist(playlist);
+            e.Handled = true;
+        }
+    }
+
+    private void OpenSongMenu(MainWindowViewModel vm, Control anchor, Song song)
+    {
+        var menu = new ContextMenu();
+
+        var playNow = new MenuItem { Header = vm.MenuPlayNowText };
+        playNow.Click += (_, _) => vm.PlaySongNow(song);
+        menu.Items.Add(playNow);
+
+        var queue = new MenuItem { Header = vm.MenuAddToQueueText };
+        queue.Click += (_, _) => vm.QueueSong(song);
+        menu.Items.Add(queue);
+
+        menu.Items.Add(BuildAddToPlaylistMenu(vm, ToPlaylistItem(song)));
+        menu.Open(anchor);
+    }
+
+    private static PlaylistItem ToPlaylistItem(Song song) => new()
+    {
+        SourceId = string.IsNullOrEmpty(song.SourceId) ? MonsterSirenSource.SourceId : song.SourceId,
+        Cid = song.Cid,
+        Name = song.Name,
+        Artist = song.ArtistDisplay
+    };
+
+    private static MenuItem BuildAddToPlaylistMenu(MainWindowViewModel vm, PlaylistItem item)
+    {
+        var parent = new MenuItem { Header = vm.MenuAddToPlaylistText };
+
+        foreach (var playlist in vm.PlaylistLibrary.Playlists)
+        {
+            var entry = new MenuItem { Header = playlist.Name };
+            entry.Click += (_, _) => vm.AddItemToPlaylist(item, playlist);
+            parent.Items.Add(entry);
+        }
+
+        var create = new MenuItem { Header = vm.MenuNewPlaylistText };
+        create.Click += (_, _) => vm.AddItemToNewPlaylist(item);
+        parent.Items.Add(create);
+
+        return parent;
     }
 
     private async void OnCacheSettingsTapped(object? sender, TappedEventArgs e)
