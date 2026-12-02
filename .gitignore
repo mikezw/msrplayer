@@ -5,6 +5,11 @@
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+
+# Local release test outputs
+[Rr]elease-*/
+[Rr]eleases-*/
+
 x64/
 x86/
 [Ww][Ii][Nn]32/
