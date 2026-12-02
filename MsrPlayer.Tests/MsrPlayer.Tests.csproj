@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MsrPlayer\MsrPlayer.csproj" />
+    <ProjectReference Include="..\MsrPlayer.ReleaseTool\MsrPlayer.ReleaseTool.csproj" />
   </ItemGroup>
 
 </Project>

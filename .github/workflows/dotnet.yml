@@ -23,63 +23,131 @@ jobs:
       uses: actions/setup-dotnet@v5.2.0
       with:
         dotnet-version: 10.0
-        
+
     - name: restore dependencies
-      # RID-less restore for build/test; per-RID assets are filled by publish's implicit restore
-      run: dotnet restore
-      
+      run: dotnet restore MsrPlayer.sln
+
     - name: test
-      run: dotnet test --no-restore
+      run: dotnet test MsrPlayer.sln --no-restore
 
     - name: install vpk
       if: github.ref_type == 'tag'
       run: dotnet tool install --global vpk --version 1.2.0
 
-    # Publish two Windows architectures (win-x64 / win-arm64), distinguished by separate channels
-    # Per architecture: fetch previous release -> pack -> rename installer (arch+version) -> SHA256
+    # Publish two Windows architectures. GitHub is the primary update source;
+    # the OSS URL is embedded only as a fallback for clients.
     - name: publish and pack
       if: github.ref_type == 'tag'
       shell: bash
+      env:
+        UPDATE_FEED_BASE_URL: ${{ vars.OSS_UPDATE_FEED_BASE_URL }}
+        OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        OSS_ENDPOINT: ${{ vars.OSS_ENDPOINT }}
+        OSS_PREFIX: ${{ vars.OSS_PREFIX }}
       run: |
         set -e
         export PATH="$PATH:$HOME/.dotnet/tools"
         VERSION=${GITHUB_REF_NAME#v}
+        OSS_PREFIX=${OSS_PREFIX:-msrplayer}
+        if [ -z "$UPDATE_FEED_BASE_URL" ]; then
+          ENDPOINT_HOST=${OSS_ENDPOINT#https://}
+          ENDPOINT_HOST=${ENDPOINT_HOST#http://}
+          UPDATE_FEED_BASE_URL="https://${OSS_BUCKET}.${ENDPOINT_HOST%/}/${OSS_PREFIX}/updates"
+        else
+          UPDATE_FEED_BASE_URL="${UPDATE_FEED_BASE_URL%/}/${OSS_PREFIX}/updates"
+        fi
+
         for SPEC in "win-x64:win" "win-arm64:win-arm64"; do
           RID=${SPEC%%:*}
           CHANNEL=${SPEC##*:}
 
           # publish without --no-restore: the SDK implicitly restores the current RID
-          # (sequential 'dotnet restore -r' overwrites each other, cannot be relied on)
-          dotnet publish MsrPlayer/MsrPlayer.csproj -o:release/$RID -r:$RID -p:Version=${VERSION}
-
-          # Fetch previous release artifacts for delta updates; ignore failure on first release
-          vpk download github --repoUrl https://github.com/mikezw/msrplayer -c ${CHANNEL} || true
+          dotnet publish MsrPlayer/MsrPlayer.csproj -o:release/$RID -r:$RID -p:Version=${VERSION} -p:UpdateFeedBaseUrl="${UPDATE_FEED_BASE_URL}"
 
           # Code signing (optional): append signing args to the pack command once a cert is ready
           #   Azure Trusted Signing: --azureTrustedSignFile <metadata.json>
           #   Existing cert: --signTemplate "signtool sign /f <cert.pfx> /p <password> {{file}}"
-          # No OS directive needed: the runner is Windows, so the target OS already defaults
-          # to the current system ([win] was only required for cross-compiling on Linux)
           # --msi --instLocation Either: also generate an MSI installer; the user chooses
           # PerUser/PerMachine scope during installation
-          vpk pack --packId MsrPlayer --packVersion ${VERSION} --packDir release/$RID --packTitle "Monster Siren Player" --mainExe MsrPlayer.exe --icon MsrPlayer/Assets/music-icon.ico --runtime ${RID} --channel ${CHANNEL} --msi --instLocation Either
+          vpk pack --packId MsrPlayer --packVersion ${VERSION} --packDir release/$RID --packTitle "Monster Siren Player" --mainExe MsrPlayer.exe --icon MsrPlayer/Assets/music-icon.ico --runtime ${RID} --channel ${CHANNEL} --delta None --msi --instLocation Either
 
           # Rename installers (arch+version suffix) for user recognition; auto-update is unaffected
-          # (update feeds only reference the nupkg)
           mv Releases/MsrPlayer-${CHANNEL}-Setup.exe Releases/MsrPlayer-${RID}-${VERSION}-Setup.exe
           mv Releases/MsrPlayer-${CHANNEL}.msi Releases/MsrPlayer-${RID}-${VERSION}.msi
+          mv Releases/MsrPlayer-${CHANNEL}-Portable.zip Releases/MsrPlayer-${RID}-${VERSION}-Portable.zip
 
           # SHA256 only for the installers (Setup.exe / MSI)
           (cd Releases && sha256sum MsrPlayer-${RID}-${VERSION}-Setup.exe > MsrPlayer-${RID}-${VERSION}-Setup.exe.sha256)
           (cd Releases && sha256sum MsrPlayer-${RID}-${VERSION}.msi > MsrPlayer-${RID}-${VERSION}.msi.sha256)
         done
 
-    # Upload all artifacts to the GitHub Release (gh uploads any file, not limited to vpk asset types)
+    # GitHub Release contains every installer and update asset. No OSS download links are published.
     - name: release
       if: github.ref_type == 'tag'
       shell: bash
       run: |
-        gh release create ${GITHUB_REF_NAME} --generate-notes || true
-        gh release upload ${GITHUB_REF_NAME} Releases/* --clobber
+        set -e
+        VERSION=${GITHUB_REF_NAME#v}
+        dotnet run --project MsrPlayer.ReleaseTool/MsrPlayer.ReleaseTool.csproj -- \
+          --artifact-dir Releases \
+          --version "$VERSION" \
+          --release-notes-only
+
+        TITLE="MsrPlayer $VERSION"
+        if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+          gh release edit "${GITHUB_REF_NAME}" --title "$TITLE" --notes-file Releases/github-release-notes.md
+        else
+          gh release create "${GITHUB_REF_NAME}" \
+            --verify-tag \
+            --title "$TITLE" \
+            --notes-file Releases/github-release-notes.md
+        fi
+
+        # Upload every release asset except internal vpk manifests and generated notes.
+        ASSETS=()
+        for file in Releases/*; do
+          name=${file##*/}
+          case "$name" in
+            assets.*.json|github-release-notes.md|manifest.json) continue ;;
+          esac
+          ASSETS+=("$file")
+        done
+        gh release upload "${GITHUB_REF_NAME}" "${ASSETS[@]}" --clobber
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # OSS stores only the fallback update feed and full update packages.
+    - name: publish fallback updates to OSS
+      if: github.ref_type == 'tag'
+      continue-on-error: true
+      shell: bash
+      env:
+        OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+        OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+        OSS_ENDPOINT: ${{ vars.OSS_ENDPOINT }}
+        OSS_BUCKET: ${{ vars.OSS_BUCKET }}
+        OSS_REGION: ${{ vars.OSS_REGION }}
+        OSS_PREFIX: ${{ vars.OSS_PREFIX }}
+      run: |
+        set -e
+        VERSION=${GITHUB_REF_NAME#v}
+        test -n "$OSS_ENDPOINT"
+        test -n "$OSS_BUCKET"
+        test -n "$OSS_ACCESS_KEY_ID"
+        test -n "$OSS_ACCESS_KEY_SECRET"
+        OSS_PREFIX=${OSS_PREFIX:-msrplayer}
+
+        ARGS=(
+          --endpoint "$OSS_ENDPOINT"
+          --bucket "$OSS_BUCKET"
+          --version "$VERSION"
+          --artifact-dir Releases
+          --prefix "$OSS_PREFIX"
+          --keep 2
+          --updates-only
+        )
+        if [ -n "$OSS_REGION" ]; then
+          ARGS+=(--region "$OSS_REGION")
+        fi
+
+        dotnet run --project MsrPlayer.ReleaseTool/MsrPlayer.ReleaseTool.csproj -- "${ARGS[@]}"

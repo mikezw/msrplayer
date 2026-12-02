@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Velopack;
 using Velopack.Sources;
@@ -12,8 +14,40 @@ public class UpdateService : IUpdateService
     private readonly UpdateManager _updateManager;
 
     public UpdateService()
+        : this(GetConfiguredUpdateFeedBaseUrl())
     {
-        _updateManager = new UpdateManager(new GithubSource(GithubRepoUrl, null, false));
+    }
+
+    private static string GetConfiguredUpdateFeedBaseUrl()
+    {
+        return typeof(UpdateService).Assembly
+                   .GetCustomAttributes<AssemblyMetadataAttribute>()
+                   .FirstOrDefault(attribute => attribute.Key == "UpdateFeedBaseUrl")
+                   ?.Value
+               ?? string.Empty;
+    }
+
+    public UpdateService(string updateFeedBaseUrl)
+    {
+        IUpdateSource source;
+        if (string.IsNullOrWhiteSpace(updateFeedBaseUrl))
+        {
+            source = new GithubSource(GithubRepoUrl, null, false);
+        }
+        else
+        {
+            if (!Uri.TryCreate(updateFeedBaseUrl, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            {
+                throw new ArgumentException("Update feed base URL must be an absolute HTTP(S) URL.", nameof(updateFeedBaseUrl));
+            }
+
+            source = new FailoverUpdateSource(
+                new GithubSource(GithubRepoUrl, null, false),
+                new SimpleWebSource(uri.AbsoluteUri));
+        }
+
+        _updateManager = new UpdateManager(source);
     }
 
     /// <summary>
