@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -8,6 +8,11 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <Version>0.0.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Public HTTPS base URL containing updates/win and updates/win-arm64. -->
+    <AssemblyMetadata Include="UpdateFeedBaseUrl" Value="$(UpdateFeedBaseUrl)" Condition="'$(UpdateFeedBaseUrl)' != ''" />
+  </ItemGroup>
 
   <ItemGroup>
     <Folder Include="Models\" />

@@ -6,6 +6,14 @@ namespace MsrPlayer.Tests;
 public class UpdateServiceTests
 {
     [Theory]
+    [InlineData("not-a-url")]
+    [InlineData("ftp://example.com/updates")]
+    public void Constructor_InvalidOssEndpoint_Throws(string endpoint)
+    {
+        Assert.Throws<ArgumentException>(() => new UpdateService(endpoint));
+    }
+
+    [Theory]
     [InlineData("1.0.0", "1.1.0")]
     [InlineData("1.0.0", "1.0.1")]
     [InlineData("1.2.3", "1.10.0")]
