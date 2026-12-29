@@ -81,17 +81,17 @@ jobs:
           (cd Releases && sha256sum MsrPlayer-${RID}-${VERSION}.msi > MsrPlayer-${RID}-${VERSION}.msi.sha256)
         done
 
-    # GitHub Release contains every installer and update asset. No OSS download links are published.
+    # GitHub Release contains every installer and update asset. Generate the
+    # changelog from commit history; GitHub already renders downloads below.
     - name: release
       if: github.ref_type == 'tag'
       shell: bash
       run: |
         set -e
         VERSION=${GITHUB_REF_NAME#v}
-        dotnet run --project MsrPlayer.ReleaseTool/MsrPlayer.ReleaseTool.csproj -- \
-          --artifact-dir Releases \
-          --version "$VERSION" \
-          --release-notes-only
+        gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+          -f tag_name="${GITHUB_REF_NAME}" \
+          --jq '.body' > Releases/github-release-notes.md
 
         TITLE="MsrPlayer $VERSION"
         if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then

@@ -11,7 +11,8 @@
 3. 使用 `vpk pack --delta None` 生成 Setup.exe、MSI、便携版、全量更新包和 Velopack 清单。
 4. 创建 GitHub Release：
    - 上传全部安装包、便携版、SHA256、全量更新包和 Velopack 清单；
-   - 正文生成 GitHub 下载链接；
+   - 正文使用 GitHub 根据 `.github/release.yml` 自动生成 changelog；
+   - 下载资产由 GitHub Release 页面自动展示，不再在正文中重复写入下载链接；
    - 不上传 `assets.*.json`、`github-release-notes.md` 或 OSS 清单。
 5. GitHub 发布成功后调用 `MsrPlayer.ReleaseTool --updates-only`：
    - 使用 `AlibabaCloud.OSS.V2` 上传 OSS 更新资产；
@@ -173,21 +174,13 @@ dotnet run --project MsrPlayer.ReleaseTool/MsrPlayer.ReleaseTool.csproj -- `
 
 输出 `success: true` 表示所有更新对象都存在且大小一致；Velopack 清单按合并后的内容验证。
 
-### 生成本地下载页说明
+### Release Notes 生成
 
-```powershell
-$env:GITHUB_REPOSITORY = "mikezw/msrplayer"
-$env:GITHUB_REF_NAME = "v0.1.0"
+GitHub Actions 调用 `repos/{owner}/{repo}/releases/generate-notes`，根据当前 tag 与前一个 tag 之间的提交生成正文，并应用 `.github/release.yml` 中的分类和排除规则。生成的文件只用于 `gh release create/edit --notes-file`，不会作为 Release 资产上传。
 
-dotnet run --project MsrPlayer.ReleaseTool/MsrPlayer.ReleaseTool.csproj -- `
-  --artifact-dir Releases `
-  --version 0.1.0 `
-  --release-notes-only
-```
+正文只包含版本 changelog；安装包、便携版和校验文件由 GitHub Release 页面在下方自动展示，不再重复生成下载路径。
 
-该模式只生成本地 `github-release-notes.md`，不访问 OSS，也不需要 AccessKey。
-
-`--list` 与 `--verify` 互斥；`--updates-only` 可以与 `--verify` 组合，只核对更新资产；`--release-notes-only` 不能与其他模式组合。RAM 用户需要 `oss:ListObjects` 权限；发布工具不会修改 Bucket 或对象 ACL，公共读权限需在 OSS 控制台配置。
+`--list` 与 `--verify` 互斥；`--updates-only` 可以与 `--verify` 组合，只核对更新资产。RAM 用户需要 `oss:ListObjects` 权限；发布工具不会修改 Bucket 或对象 ACL，公共读权限需在 OSS 控制台配置。
 
 ## 7. 保留策略
 
