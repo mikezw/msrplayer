@@ -5,6 +5,9 @@ using TKCode.Arc;
 using TKCode.Arc.Fonts;
 using TKCode.Arc.Localization;
 using Velopack;
+#if DEBUG
+using Spyglass.Agent;
+#endif
 
 namespace MsrPlayer;
 
@@ -36,6 +39,7 @@ sealed class Program
             .UsePlatformDetect()
 #if DEBUG
             .WithDeveloperTools()
+            .UseSpyglass()
 #endif
             .WithInterFont()
             .WithArcFonts()
