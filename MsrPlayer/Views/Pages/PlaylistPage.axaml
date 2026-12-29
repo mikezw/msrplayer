@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:vm="using:MsrPlayer.ViewModels"
+             xmlns:models="using:MsrPlayer.Models"
+             xmlns:controls="using:MsrPlayer.Views.Controls"
+             xmlns:behaviors="using:MsrPlayer.Views.Behaviors"
+             x:Class="MsrPlayer.Views.Pages.PlaylistPage"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24,20">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,0,12">
+            <StackPanel Grid.Column="0" Spacing="6">
+                <arc:Input Label="{Binding PlaylistRenameText}"
+                           Text="{Binding PlaylistLibrary.SelectedPlaylist.Name, Mode=TwoWay}"
+                           IsEnabled="{Binding PlaylistLibrary.HasSelection}"
+                           MaxWidth="420"
+                           HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding PlaylistCountText}" FontSize="12" Foreground="{arc:ArcDesignTokenResource TextMuted}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding PlaylistLibrary.HasSelection}">
+                <arc:Button Command="{Binding PlaySelectedPlaylistCommand}" Variant="Primary" Size="Small">
+                    <StackPanel Orientation="Horizontal" Spacing="6"><lucide:LucideIcon Kind="Play" Size="14" /><TextBlock Text="{Binding PlaylistPlayAllText}" /></StackPanel>
+                </arc:Button>
+                <arc:Button Command="{Binding PlaylistLibrary.LoadSelectedToQueueCommand}" Variant="Secondary" Size="Small" Content="{Binding LibraryLoadToQueueText}" />
+                <arc:Button Command="{Binding AddCurrentToPlaylistCommand}" Variant="Secondary" Size="Small" Content="{Binding LibraryAddCurrentText}" />
+                <arc:Button Command="{Binding PlaylistLibrary.DeleteSelectedPlaylistCommand}" Variant="Danger" Size="Small" Content="{Binding LibraryDeleteText}" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="1" Text="{Binding LibraryHintText}" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" Margin="0,0,0,12" IsVisible="{Binding PlaylistLibrary.HasSelection}" />
+
+        <Grid Grid.Row="2">
+            <controls:ArcTable x:Name="PlaylistTable"
+                       ItemsSource="{Binding PlaylistLibrary.SelectedPlaylist.Items}"
+                       IsSelectable="False"
+                       IsStriped="True"
+                       Caption="{Binding PlaylistsPageTitle}"
+                       EmptyMessage="{Binding PlaylistEmptyDescription}"
+                         ItemNameOne="song"
+                         ItemNameOther="songs"
+                         ContextRequested="OnPlaylistTableContextRequested"
+                         IsVisible="{Binding HasSelectedPlaylistItems}"
+                       Background="{arc:ArcDesignTokenResource Surface}"
+                       BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                       BorderThickness="{arc:ArcDesignTokenResource EdgeThickness}"
+                       CornerRadius="{arc:ArcDesignTokenResource RadiusPanel}">
+                <arc:Table.Columns>
+                    <arc:DataTableColumn Header="{Binding PlaylistsPageTitle}" Width="*" TextWrapping="Wrap" IsSortable="False">
+                        <arc:DataTableColumn.CellTemplate>
+                            <DataTemplate x:DataType="models:PlaylistItem">
+                                <Border Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="8,6" CornerRadius="{arc:ArcDesignTokenResource RadiusControl}" behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlaylistLibrary.PlayItemCommand}" ContextRequested="OnPlaylistRowContextRequested">
+                                    <Grid Background="Transparent" HorizontalAlignment="Stretch" ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalAlignment="Stretch">
+                                        <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" Spacing="3" behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlaylistLibrary.PlayItemCommand}">
+                                            <TextBlock Text="{Binding Name}" HorizontalAlignment="Stretch" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Artist}" HorizontalAlignment="Stretch" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <arc:Button Grid.Column="1"
+                                                    Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlaylistLibrary.RemoveItemCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    Variant="Ghost"
+                                                    Size="Small"
+                                                    Width="36"
+                                                    Height="36"
+                                                    MinWidth="36"
+                                                    MinHeight="36"
+                                                    Padding="0"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlaylistRemoveItemText}"
+                                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlaylistRemoveItemText}">
+                                            <lucide:LucideIcon Kind="X" Size="16" />
+                                        </arc:Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </arc:DataTableColumn.CellTemplate>
+                    </arc:DataTableColumn>
+                </arc:Table.Columns>
+            </controls:ArcTable>
+
+            <arc:EmptyState Title="{Binding PlaylistEmptyTitle}"
+                            Description="{Binding PlaylistEmptyDescription}"
+                            IsVisible="{Binding !PlaylistLibrary.HasPlaylists}">
+                <arc:EmptyState.Icon>
+                    <lucide:LucideIcon Kind="ListMusic" Size="24" />
+                </arc:EmptyState.Icon>
+            </arc:EmptyState>
+
+            <arc:EmptyState Title="{Binding PlaylistEmptyTitle}"
+                            Description="{Binding LibraryHintText}"
+                            IsVisible="{Binding IsSelectedPlaylistEmpty}">
+                <arc:EmptyState.Icon>
+                    <lucide:LucideIcon Kind="Music" Size="24" />
+                </arc:EmptyState.Icon>
+            </arc:EmptyState>
+        </Grid>
+    </Grid>
+</UserControl>

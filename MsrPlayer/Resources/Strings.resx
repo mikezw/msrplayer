@@ -51,7 +51,7 @@
     <value>Unknown Artist</value>
   </data>
   <data name="Common_LanguageButton" xml:space="preserve">
-    <value>🌐 中文</value>
+    <value>中文</value>
   </data>
   <data name="Common_Queue" xml:space="preserve">
     <value>Queue</value>
@@ -60,13 +60,13 @@
     <value>Playlists</value>
   </data>
   <data name="Common_ThemeSystem" xml:space="preserve">
-    <value>🌓 System</value>
+    <value>System</value>
   </data>
   <data name="Common_ThemeLight" xml:space="preserve">
-    <value>☀ Light</value>
+    <value>Light</value>
   </data>
   <data name="Common_ThemeDark" xml:space="preserve">
-    <value>🌙 Dark</value>
+    <value>Dark</value>
   </data>
 
   <!-- Player modes -->
@@ -221,10 +221,25 @@
   <data name="Menu_DeletePlaylist" xml:space="preserve">
     <value>Delete playlist</value>
   </data>
+  <data name="Menu_ClearQueue" xml:space="preserve">
+    <value>Clear play queue</value>
+  </data>
+  <data name="Playlist_Clear" xml:space="preserve">
+    <value>Clear current playlist</value>
+  </data>
+  <data name="Status_PlaylistItemsCleared" xml:space="preserve">
+    <value>Current playlist cleared.</value>
+  </data>
+  <data name="Status_PlaylistCleared" xml:space="preserve">
+    <value>Play queue cleared.</value>
+  </data>
 
   <!-- Settings window -->
   <data name="Settings_Title" xml:space="preserve">
     <value>Settings</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>Configure appearance, language, cache and updates.</value>
   </data>
   <data name="Settings_Language" xml:space="preserve">
     <value>Language</value>
@@ -237,9 +252,6 @@
   </data>
   <data name="Settings_Browse" xml:space="preserve">
     <value>Change</value>
-  </data>
-  <data name="Settings_Close" xml:space="preserve">
-    <value>Close</value>
   </data>
   <data name="Settings_Updates" xml:space="preserve">
     <value>Updates</value>
@@ -287,5 +299,86 @@
   </data>
   <data name="Update_Failed" xml:space="preserve">
     <value>Update failed: {0}</value>
+  </data>
+  <data name="Nav_Songs" xml:space="preserve">
+    <value>Song Library</value>
+  </data>
+  <data name="Nav_Queue" xml:space="preserve">
+    <value>Play Queue</value>
+  </data>
+  <data name="Nav_Playlists" xml:space="preserve">
+    <value>Playlists</value>
+  </data>
+  <data name="Songs_Count" xml:space="preserve">
+    <value>{0} songs</value>
+  </data>
+  <data name="Queue_Count" xml:space="preserve">
+    <value>{0} in queue</value>
+  </data>
+  <data name="Playlist_Count" xml:space="preserve">
+    <value>{0} songs</value>
+  </data>
+  <data name="Queue_Empty" xml:space="preserve">
+    <value>The play queue is empty. Add songs from the library.</value>
+  </data>
+  <data name="Playlist_EmptyTitle" xml:space="preserve">
+    <value>No playlists yet</value>
+  </data>
+  <data name="Playlist_EmptyDescription" xml:space="preserve">
+    <value>Create a playlist to start collecting songs.</value>
+  </data>
+  <data name="NowPlaying_NoLyrics" xml:space="preserve">
+    <value>No lyrics available for this song.</value>
+  </data>
+  <data name="Songs_SourceLabel" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Song_AddToQueue" xml:space="preserve">
+    <value>Add to queue</value>
+  </data>
+  <data name="Song_Actions" xml:space="preserve">
+    <value>Song actions</value>
+  </data>
+  <data name="Queue_UpdateCache" xml:space="preserve">
+    <value>Update cache</value>
+  </data>
+  <data name="Queue_Remove" xml:space="preserve">
+    <value>Remove from queue</value>
+  </data>
+  <data name="Playlist_RemoveItem" xml:space="preserve">
+    <value>Remove from playlist</value>
+  </data>
+  <data name="Playlist_PlayAll" xml:space="preserve">
+    <value>Play all</value>
+  </data>
+  <data name="Playlist_Rename" xml:space="preserve">
+    <value>Playlist name</value>
+  </data>
+  <data name="Playlist_Actions" xml:space="preserve">
+    <value>Playlist actions</value>
+  </data>
+  <data name="Player_Previous" xml:space="preserve">
+    <value>Previous song</value>
+  </data>
+  <data name="Player_Next" xml:space="preserve">
+    <value>Next song</value>
+  </data>
+  <data name="Player_PlayPause" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="Player_Progress" xml:space="preserve">
+    <value>Playback progress</value>
+  </data>
+  <data name="Player_Volume" xml:space="preserve">
+    <value>Volume</value>
+  </data>
+  <data name="Common_ToggleTheme" xml:space="preserve">
+    <value>Toggle theme</value>
+  </data>
+  <data name="Common_CloseNowPlaying" xml:space="preserve">
+    <value>Close now playing panel</value>
+  </data>
+  <data name="Queue_Cached" xml:space="preserve">
+    <value>Cached</value>
   </data>
 </root>

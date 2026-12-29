@@ -152,6 +152,19 @@ public partial class PlaylistLibraryViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand]
+    private void ClearSelectedPlaylist()
+    {
+        if (SelectedPlaylist is not { } playlist || playlist.Items.Count == 0)
+        {
+            return;
+        }
+
+        playlist.Items.Clear();
+        playlist.UpdatedAt = DateTime.Now;
+        Save();
+    }
+
     /// <summary>
     /// Adds a queue item to the selected playlist. Returns false when the item
     /// is already there or no playlist is selected.

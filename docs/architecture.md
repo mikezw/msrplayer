@@ -1,7 +1,7 @@
 # 架构设计
 
-> 2026-11-09 · 反映 Phase 0/1（接口化 + 多源骨架）完成后的实现
-> 相关文档：[API 参考](api.md) · [发布流程](release.md) · [重构与功能计划](refactor-plan.md)
+> 2026-12-29 · 反映 TKCode.Arc 界面重构后的实现
+> 相关文档：[文档索引](README.md) · [API 参考](api.md) · [发布流程](release.md) · [重构计划](plans/tkcode-arc-refactor.md)
 
 ## 1. 分层与依赖方向
 
@@ -18,7 +18,7 @@ Services（Abstractions 接口 + 具体实现）
 Models · 持久化（JSON）· HTTP · NAudio · Velopack · resx
 ```
 
-- **View** 只处理纯 UI 交互（指针事件、双击、文件夹选择），业务逻辑不落在代码后台；
+- **View** 只处理纯 UI 交互（指针事件、文件夹选择、动态菜单）；双击通过 `DoubleTapBehavior` 转为 `ICommand`，业务逻辑不落在代码后台；
 - **ViewModel** 依赖服务接口，不依赖实现 → 可替换、可测试；
 - **Services** 通过接口暴露能力，具体实现（数据源、播放引擎、存储）可替换。
 
@@ -52,11 +52,15 @@ MsrPlayer/
 │
 ├── ViewModels/
 │   ├── ViewModelBase.cs
-│   └── MainWindowViewModel.cs      # 主逻辑（后续按功能拆分）
+│   ├── MainWindowViewModel.cs      # 主逻辑与业务协调
+│   └── MainWindowViewModel.Navigation.cs # 页面导航、计数与本地化 UI 状态
 │
 ├── Views/
-│   ├── MainWindow.axaml            # 主窗口布局与样式
-│   └── MainWindow.axaml.cs         # seek 指针处理、双击、文件夹选择、歌词滚动
+│   ├── MainWindow.axaml(.cs)       # ArcWindow 外壳、标题栏、响应式面板
+│   ├── Pages/                      # Songs / Queue / Playlist / NowPlaying / Settings
+│   ├── Components/                 # AppSidebar / PlayerBar / NowPlayingPanel
+│   ├── Controls/ArcTable.cs        # Arc Table 横向滚动适配
+│   └── Styles/TrayMenuTheme.axaml  # Windows 托盘右键菜单主题
 │
 ├── ViewLocator.cs                  # ViewModel → View 映射（模板）
 ├── Program.cs                      # Velopack 钩子 → 单实例 → Avalonia 启动（字体栈）
@@ -189,6 +193,8 @@ UI 命令（PlayItem / Next / Prev / 播放结束事件）
 
 - 资源：`Resources/Strings.resx`（英文）与 `Strings.zh-CN.resx`（中文），键集保持一致；
 - `LocalizationService` 提供索引器与 `Format`，`ChangeLanguage` 更新文化并触发 `LanguageChanged`；
+- App 在启动与语言变化时同步 `ArcLanguage.Set("zh-CN" / "en-US")`，保证 Arc 内置文案与 resx 一致；
+- 测试校验两份 resx 的键集合完全一致。
 - VM 侧模式：**只读属性**（如 `SongListTitle`）+ `RefreshLocalizedTexts()` 统一 `OnPropertyChanged`；
 - 新增文案步骤：两个 resx 加键 → VM 暴露属性（或直接 `_localizationService["Key"]`）→ 若需动态刷新，加入 `RefreshLocalizedTexts`。
 
@@ -196,35 +202,17 @@ UI 命令（PlayItem / Next / Prev / 播放结束事件）
 
 ### 9.1 单一来源
 
-所有 UI 颜色集中定义在 [App.axaml](../MsrPlayer/App.axaml) 的 `<ResourceDictionary.ThemeDictionaries>` 中（`Dark` / `Light` 两套调色板），
-视图（`MainWindow.axaml`）只引用语义键：
+- 所有 UI 颜色、圆角、间距与字体令牌来自 `TKCode.Arc`，视图引用 `{arc:ArcDesignTokenResource ...}`；
+- 品牌强调色 seed 为 `#1DB954`，明暗色阶由 Arc 主题生成；
+- `App.axaml` 不再维护自定义 ThemeDictionary，`FluentTheme` 与 `Avalonia.Themes.Fluent` 包已完全移除。
+- 侧栏歌单使用 Arc `TreeView` 的扁平虚拟化列表；设置页与歌词面板使用 `arc:ScrollArea`。Arc 控件主题由 `UseArcControls()` 提供，Windows 托盘右键菜单由 `Styles/TrayMenuTheme.axaml` 提供。
+- ToolTip 使用 `Styles/ToolTipTheme.axaml` 提供 Arc 背景、边框和圆角，避免移除 FluentTheme 后出现无背景提示。
 
-```xml
-<Border Background="{DynamicResource SurfaceBackground}"/>
-<TextBlock Foreground="{DynamicResource TextPrimary}"/>
-```
+### 9.2 主题选择与持久化
 
-**禁止在视图中硬编码颜色**（`#RRGGBB` / `White`）；新增颜色必须先加入两套调色板再引用。
-
-### 9.2 语义键分组
-
-| 分组 | 键 | 用途 |
-|------|----|------|
-| 背景 | `AppBackground` / `SurfaceBackground` / `ElevatedBackground` / `HoverBackground` | 窗口、卡片、激活态、悬停 |
-| 控件 | `ControlBackground` / `ControlButtonBackground` / `ControlHoverBackground` / `ControlBorder` | 按钮、滑杆、边框 |
-| 文字 | `TextStrong` / `TextPrimary` / `TextSecondary` / `TextSecondaryMuted` / `TextMuted` / `TextDisabled` / `LyricForeground` / `ModeButtonForeground` / `CtrlButtonForeground` | 各级文字 |
-| 强调 | `Accent` / `AccentHover` / `AccentForeground` / `ProgressTrack` / `Danger` / `DisabledBackground` / `BadgeMutedBackground` | 品牌绿、危险态、禁用态 |
-| 横幅 | `BannerButtonBackground` / `BannerButtonHover` | 更新横幅按钮（两种主题下都保持深色） |
-
-- 深色主题主色 `#1db954`；浅色主题加深为 `#148a3e`，保证白底上的可读性；
-- 强调底色上的文字（播放按钮、播放中的行、NEW 角标）使用 `AccentForeground` 或黑色，两种主题下一致。
-
-### 9.3 主题选择与持久化
-
-- `AppTheme` 枚举：`System`（跟随系统）/ `Light` / `Dark`，存入 `config.json` 的 `Theme`；
-- 启动时由 `MainWindowViewModel.ApplyTheme()` 设置 `Application.Current.RequestedThemeVariant`；
-- 界面底部的主题按钮循环三态（🌓 跟随系统 → ☀ 浅色 → 🌙 深色），即时生效并保存；
-- 新增配色方案：在 `App.axaml` 增加一个 ThemeDictionary 变体（可基于既有变体派生），`AppTheme` 加枚举值并接入切换逻辑；视图无需改动。
+- `AppTheme` 枚举：`System` / `Light` / `Dark`，存入 `config.json` 的 `Theme`；
+- `AppearanceService` 映射到 `ArcAppearance` 并调用 `ArcTheme.Apply`，同时同步 `RequestedThemeVariant` 供 Arc 控件使用；
+- 启动时从 `SettingsService` 恢复；标题栏快捷按钮与设置页面均可切换并立即保存。
 
 ## 10. 启动与单实例
 
@@ -240,12 +228,16 @@ Program.Main
 ```
 
 - 关闭窗口 = 隐藏到托盘（`Closing` 取消并 `Hide`）；真正退出走托盘 `Exit`；
+- Avalonia 12 的 `TrayIcon` 必须加入应用级 `TrayIcon.Icons` 集合才会创建原生通知区域图标；退出时从集合移除并释放。
 - 托盘菜单文本随语言切换刷新。
 
 ## 11. 测试策略
 
 - 框架：**xunit v3**（Avalonia.Headless.XUnit 12 依赖 v3）；
 - **XAML 冒烟测试**：headless 构造真实 `MainWindow`，拦截 "No precompiled XAML" 类回归；
+- 设置页面、侧栏 Arc TreeView、歌词 ScrollArea、`ResizeHandle` 与 `ArcTable` 模板加载、横向滚动禁用；
+- `AppTheme → ArcAppearance` 映射与 `ArcLanguage` 文化标签映射；
+- 英文/中文 resx 键集合一致性；
 - 纯逻辑单测：LRC 解析、版本比较、搜索匹配、模型行为；
 - 缓存：复合键隔离、迁移、幂等标记；
 - IPC：Mutex 行为、管道唤醒回调；
@@ -254,9 +246,13 @@ Program.Main
 ## 12. 已知限制
 
 1. **平台**：NAudio 仅 Windows，`MediaFoundationReader` 依赖 Media Foundation；
-2. **缓存写入非原子**（Phase 4 修复）；
-3. **更新版本比较**依赖程序集版本，需与 CI 的 `-p:Version` 保持一致；
-4. 自动更新仅在 Velopack 安装版可用（非安装版抛 `NotInstalledException`，已友好提示）。
+2. **发布与更新**：当前 CI、RID、MSI 与更新 feed 仅覆盖 Windows x64 / ARM64；
+3. **托盘**：Linux 依赖 StatusNotifierItem / AppIndicator，GNOME 可能需要扩展；
+4. **缓存写入已原子化**（临时文件 + 原子替换）；
+5. **更新版本比较**依赖程序集版本，需与 CI 的 `-p:Version` 保持一致；
+6. 自动更新仅在 Velopack 安装版可用（非安装版抛 `NotInstalledException`，已友好提示）。
+
+完整的资源与平台边界见 [跨平台支持与资源审计](platform-support.md)。
 
 ## 13. 与演进路线的关系
 

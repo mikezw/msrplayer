@@ -3,8 +3,6 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -33,9 +31,6 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly IUpdateService _updateService;
     private bool _suppressOptionChange;
     private UpdateInfo? _updateInfo;
-
-    /// <summary>Raised when the window should close (Close button).</summary>
-    public event EventHandler? RequestClose;
 
     /// <summary>Raised after the cache directory changed.</summary>
     public event EventHandler? CacheDirectoryChanged;
@@ -74,6 +69,8 @@ public partial class SettingsViewModel : ViewModelBase
 
     public string Title => _localizationService["Settings_Title"];
 
+    public string Subtitle => _localizationService["Settings_Subtitle"];
+
     public string LanguageLabel => _localizationService["Settings_Language"];
 
     public string ThemeLabel => _localizationService["Settings_Theme"];
@@ -85,8 +82,6 @@ public partial class SettingsViewModel : ViewModelBase
     public string UpdatesLabel => _localizationService["Settings_Updates"];
 
     public string CheckForUpdatesText => _localizationService["Settings_CheckForUpdates"];
-
-    public string CloseText => _localizationService["Settings_Close"];
 
     public SettingsViewModel(
         SettingsService settings,
@@ -107,14 +102,18 @@ public partial class SettingsViewModel : ViewModelBase
         _localizationService.LanguageChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(Subtitle));
             OnPropertyChanged(nameof(LanguageLabel));
             OnPropertyChanged(nameof(ThemeLabel));
             OnPropertyChanged(nameof(CacheDirectoryLabel));
             OnPropertyChanged(nameof(BrowseText));
             OnPropertyChanged(nameof(UpdatesLabel));
             OnPropertyChanged(nameof(CheckForUpdatesText));
-            OnPropertyChanged(nameof(CloseText));
             BuildOptions();
+            if (!IsUpdateBusy && _updateInfo == null)
+            {
+                UpdateStatusText = _localizationService["Settings_UpdateIdle"];
+            }
         };
     }
 
@@ -135,6 +134,8 @@ public partial class SettingsViewModel : ViewModelBase
 
         _suppressOptionChange = false;
     }
+
+    public void RefreshThemeSelection() => BuildOptions();
 
     partial void OnSelectedThemeOptionChanged(ThemeOption? value)
     {
@@ -245,24 +246,5 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private void Close()
-    {
-        RequestClose?.Invoke(this, EventArgs.Empty);
-    }
-
-    private static void ApplyThemeVariant(AppTheme theme)
-    {
-        if (Application.Current == null)
-        {
-            return;
-        }
-
-        Application.Current.RequestedThemeVariant = theme switch
-        {
-            AppTheme.Light => ThemeVariant.Light,
-            AppTheme.Dark => ThemeVariant.Dark,
-            _ => ThemeVariant.Default
-        };
-    }
+    private static void ApplyThemeVariant(AppTheme theme) => AppearanceService.Apply(theme);
 }

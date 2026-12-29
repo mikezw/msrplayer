@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:vm="using:MsrPlayer.ViewModels"
+             x:Class="MsrPlayer.Views.Components.NowPlayingPanel"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="18">
+        <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,14">
+            <TextBlock Text="{Binding CurrentSongName}" FontSize="18" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding CurrentArtist}" FontSize="12" Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <arc:ScrollArea x:Name="LyricsScroller"
+                            Orientation="Vertical"
+                            OverlayScrollbarMode="Auto"
+                            Label="{Binding LyricsTitle}"
+                          IsVisible="{Binding Lyrics.HasLyrics}">
+                <ItemsControl x:Name="LyricsList" ItemsSource="{Binding Lyrics.Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LyricRow">
+                            <TextBlock Text="{Binding Text}"
+                                       Classes="lyricLine"
+                                       Classes.current="{Binding IsCurrent}"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,5" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </arc:ScrollArea>
+
+            <arc:EmptyState Grid.Row="0"
+                            Title="{Binding NoLyricsText}"
+                            Size="Small"
+                            IsVisible="{Binding !Lyrics.HasLyrics}">
+                <arc:EmptyState.Icon>
+                    <lucide:LucideIcon Kind="Music" Size="22" />
+                </arc:EmptyState.Icon>
+            </arc:EmptyState>
+        </Grid>
+    </Grid>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.lyricLine">
+            <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextMuted}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="TextBlock.lyricLine.current">
+            <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentStrong}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

@@ -66,4 +66,23 @@ public class PlaylistLibraryViewModelTests : IDisposable
         Assert.DoesNotContain(playlist, _viewModel.Playlists);
         Assert.Null(_viewModel.SelectedPlaylist);
     }
+
+    [Fact]
+    public void ClearSelectedPlaylist_RemovesAllItemsButKeepsPlaylist()
+    {
+        var playlist = _viewModel.CreateNewPlaylist();
+        _viewModel.AddItemTo(playlist, new PlaylistItem
+        {
+            SourceId = MonsterSirenSource.SourceId,
+            Cid = "1",
+            Name = "Song",
+            Artist = "Artist"
+        });
+
+        _viewModel.ClearSelectedPlaylistCommand.Execute(null);
+
+        Assert.Empty(playlist.Items);
+        Assert.Same(playlist, _viewModel.SelectedPlaylist);
+        Assert.Contains(playlist, _viewModel.Playlists);
+    }
 }

@@ -51,7 +51,7 @@
     <value>未知艺术家</value>
   </data>
   <data name="Common_LanguageButton" xml:space="preserve">
-    <value>🌐 English</value>
+    <value>English</value>
   </data>
   <data name="Common_Queue" xml:space="preserve">
     <value>播放队列</value>
@@ -60,13 +60,13 @@
     <value>歌单</value>
   </data>
   <data name="Common_ThemeSystem" xml:space="preserve">
-    <value>🌓 跟随系统</value>
+    <value>跟随系统</value>
   </data>
   <data name="Common_ThemeLight" xml:space="preserve">
-    <value>☀ 浅色</value>
+    <value>浅色</value>
   </data>
   <data name="Common_ThemeDark" xml:space="preserve">
-    <value>🌙 深色</value>
+    <value>深色</value>
   </data>
 
   <!-- Player modes -->
@@ -221,10 +221,25 @@
   <data name="Menu_DeletePlaylist" xml:space="preserve">
     <value>删除歌单</value>
   </data>
+  <data name="Menu_ClearQueue" xml:space="preserve">
+    <value>清空播放队列</value>
+  </data>
+  <data name="Playlist_Clear" xml:space="preserve">
+    <value>清空当前歌单</value>
+  </data>
+  <data name="Status_PlaylistItemsCleared" xml:space="preserve">
+    <value>当前歌单已清空。</value>
+  </data>
+  <data name="Status_PlaylistCleared" xml:space="preserve">
+    <value>播放队列已清空。</value>
+  </data>
 
   <!-- Settings window -->
   <data name="Settings_Title" xml:space="preserve">
     <value>设置</value>
+  </data>
+  <data name="Settings_Subtitle" xml:space="preserve">
+    <value>配置外观、语言、缓存与更新。</value>
   </data>
   <data name="Settings_Language" xml:space="preserve">
     <value>语言</value>
@@ -237,9 +252,6 @@
   </data>
   <data name="Settings_Browse" xml:space="preserve">
     <value>更改</value>
-  </data>
-  <data name="Settings_Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
   <data name="Settings_Updates" xml:space="preserve">
     <value>更新</value>
@@ -287,5 +299,86 @@
   </data>
   <data name="Update_Failed" xml:space="preserve">
     <value>更新失败: {0}</value>
+  </data>
+  <data name="Nav_Songs" xml:space="preserve">
+    <value>歌曲库</value>
+  </data>
+  <data name="Nav_Queue" xml:space="preserve">
+    <value>播放队列</value>
+  </data>
+  <data name="Nav_Playlists" xml:space="preserve">
+    <value>歌单</value>
+  </data>
+  <data name="Songs_Count" xml:space="preserve">
+    <value>共 {0} 首歌曲</value>
+  </data>
+  <data name="Queue_Count" xml:space="preserve">
+    <value>队列 {0} 首</value>
+  </data>
+  <data name="Playlist_Count" xml:space="preserve">
+    <value>共 {0} 首歌曲</value>
+  </data>
+  <data name="Queue_Empty" xml:space="preserve">
+    <value>播放队列为空，请从歌曲库添加歌曲。</value>
+  </data>
+  <data name="Playlist_EmptyTitle" xml:space="preserve">
+    <value>还没有歌单</value>
+  </data>
+  <data name="Playlist_EmptyDescription" xml:space="preserve">
+    <value>新建一个歌单，开始收藏歌曲。</value>
+  </data>
+  <data name="NowPlaying_NoLyrics" xml:space="preserve">
+    <value>当前歌曲暂无歌词。</value>
+  </data>
+  <data name="Songs_SourceLabel" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Song_AddToQueue" xml:space="preserve">
+    <value>加入播放队列</value>
+  </data>
+  <data name="Song_Actions" xml:space="preserve">
+    <value>歌曲操作</value>
+  </data>
+  <data name="Queue_UpdateCache" xml:space="preserve">
+    <value>更新缓存</value>
+  </data>
+  <data name="Queue_Remove" xml:space="preserve">
+    <value>从队列移除</value>
+  </data>
+  <data name="Playlist_RemoveItem" xml:space="preserve">
+    <value>从歌单移除</value>
+  </data>
+  <data name="Playlist_PlayAll" xml:space="preserve">
+    <value>播放全部</value>
+  </data>
+  <data name="Playlist_Rename" xml:space="preserve">
+    <value>歌单名称</value>
+  </data>
+  <data name="Playlist_Actions" xml:space="preserve">
+    <value>歌单操作</value>
+  </data>
+  <data name="Player_Previous" xml:space="preserve">
+    <value>上一首</value>
+  </data>
+  <data name="Player_Next" xml:space="preserve">
+    <value>下一首</value>
+  </data>
+  <data name="Player_PlayPause" xml:space="preserve">
+    <value>播放或暂停</value>
+  </data>
+  <data name="Player_Progress" xml:space="preserve">
+    <value>播放进度</value>
+  </data>
+  <data name="Player_Volume" xml:space="preserve">
+    <value>音量</value>
+  </data>
+  <data name="Common_ToggleTheme" xml:space="preserve">
+    <value>切换主题</value>
+  </data>
+  <data name="Common_CloseNowPlaying" xml:space="preserve">
+    <value>收起正在播放面板</value>
+  </data>
+  <data name="Queue_Cached" xml:space="preserve">
+    <value>已缓存</value>
   </data>
 </root>

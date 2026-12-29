@@ -168,6 +168,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string MenuDeletePlaylistText => _localizationService["Menu_DeletePlaylist"];
 
+    public string MenuClearQueueText => _localizationService["Menu_ClearQueue"];
+
+    public string MenuClearPlaylistText => _localizationService["Playlist_Clear"];
+
     #endregion
 
     public string LoopModeText
@@ -225,6 +229,7 @@ public partial class MainWindowViewModel : ViewModelBase
         PlaylistLibrary = new PlaylistLibraryViewModel(playlistLibraryStore, localizationService);
         PlaylistLibrary.LoadToQueueRequested += (_, playlist) => LoadPlaylist(playlist);
         PlaylistLibrary.PlayRequested += (_, item) => PlayPlaylistItem(item);
+        InitializeNavigation();
 
         var config = _settings.Value;
         _volume = config.Volume;
@@ -283,6 +288,9 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(MenuPlayAllText));
         OnPropertyChanged(nameof(MenuNewPlaylistText));
         OnPropertyChanged(nameof(MenuDeletePlaylistText));
+        OnPropertyChanged(nameof(MenuClearQueueText));
+        OnPropertyChanged(nameof(MenuClearPlaylistText));
+        RefreshNavigationTexts();
 
         // Refresh the update banner too, but never while a download is running:
         // that view is owned by the download progress flow.
@@ -397,12 +405,14 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ShowQueueTab()
     {
         IsQueueTabActive = true;
+        SelectedSection = MainWindowSection.Queue;
     }
 
     [RelayCommand]
     private void ShowLibraryTab()
     {
         IsQueueTabActive = false;
+        SelectedSection = MainWindowSection.Playlist;
     }
 
     private string FormatTime(TimeSpan time)
@@ -854,6 +864,15 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand]
+    private void PlayPlaylistFromSidebar(MusicPlaylist? playlist)
+    {
+        if (playlist != null)
+        {
+            PlayPlaylist(playlist);
+        }
+    }
+
     public void DeletePlaylist(MusicPlaylist playlist)
     {
         PlaylistLibrary.DeletePlaylist(playlist);
@@ -1080,6 +1099,40 @@ public partial class MainWindowViewModel : ViewModelBase
 
         SavePlaylist();
         StatusText = _localizationService.Format("Status_PlaylistCount", Playlist.Count);
+    }
+
+    [RelayCommand]
+    private void ClearPlaylist()
+    {
+        if (Playlist.Count == 0)
+        {
+            return;
+        }
+
+        _audioService.Stop();
+        Playlist.Clear();
+        CurrentIndex = -1;
+        CurrentSongName = string.Empty;
+        CurrentPosition = 0;
+        CurrentTimeText = "00:00";
+        TotalTimeText = "00:00";
+        UpdatePlayingIndicator(-1);
+        Lyrics.Clear();
+        UpdateCacheStatus();
+        SavePlaylist();
+        StatusText = _localizationService["Status_PlaylistCleared"];
+    }
+
+    [RelayCommand]
+    private void ClearSelectedPlaylist()
+    {
+        if (PlaylistLibrary.SelectedPlaylist is not { } playlist || playlist.Items.Count == 0)
+        {
+            return;
+        }
+
+        PlaylistLibrary.ClearSelectedPlaylistCommand.Execute(null);
+        StatusText = _localizationService["Status_PlaylistItemsCleared"];
     }
 
     [RelayCommand]

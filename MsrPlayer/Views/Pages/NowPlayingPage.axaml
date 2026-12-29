@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:vm="using:MsrPlayer.ViewModels"
+             xmlns:components="using:MsrPlayer.Views.Components"
+             x:Class="MsrPlayer.Views.Pages.NowPlayingPage"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid RowDefinitions="Auto,*" Margin="24,20">
+        <TextBlock Grid.Row="0" Text="{Binding NowPlayingPageTitle}" FontSize="24" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" Margin="0,0,0,14" />
+        <components:NowPlayingPanel Grid.Row="1" />
+    </Grid>
+</UserControl>

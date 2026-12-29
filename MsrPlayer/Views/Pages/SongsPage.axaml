@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:vm="using:MsrPlayer.ViewModels"
+             xmlns:models="using:MsrPlayer.Models"
+             xmlns:controls="using:MsrPlayer.Views.Controls"
+             xmlns:behaviors="using:MsrPlayer.Views.Behaviors"
+             x:Class="MsrPlayer.Views.Pages.SongsPage"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24,20">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="{Binding SongsPageTitle}" FontSize="24" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding SongCountText}" FontSize="12" Foreground="{arc:ArcDesignTokenResource TextMuted}" />
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding StatusText}" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="220,*,Auto" ColumnSpacing="10" Margin="0,0,0,14">
+            <arc:Select Grid.Column="0"
+                        Label="{Binding SourceLabel}"
+                        ItemsSource="{Binding Sources}"
+                        DisplayMemberBinding="{Binding DisplayName}"
+                        SelectedItem="{Binding SelectedSource, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" />
+            <arc:SearchBox Grid.Column="1"
+                           Text="{Binding SearchText, Mode=TwoWay}"
+                           Placeholder="{Binding SearchPlaceholder}"
+                           MaxWidth="420"
+                           HorizontalAlignment="Stretch"
+                           VerticalAlignment="Bottom" />
+            <TextBlock Grid.Column="2" Text="{Binding DoubleClickToAddHint}" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" VerticalAlignment="Bottom" Margin="0,0,0,14" />
+        </Grid>
+
+        <controls:ArcTable Grid.Row="2"
+                   x:Name="SongsTable"
+                   ItemsSource="{Binding Songs}"
+                   IsSelectable="False"
+                   IsStriped="True"
+                   Caption="{Binding SongsPageTitle}"
+                   EmptyMessage="{Binding StatusText}"
+                   ItemNameOne="song"
+                   ItemNameOther="songs"
+                   Background="{arc:ArcDesignTokenResource Surface}"
+                   BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                   BorderThickness="{arc:ArcDesignTokenResource EdgeThickness}"
+                   CornerRadius="{arc:ArcDesignTokenResource RadiusPanel}">
+            <arc:Table.Columns>
+                <arc:DataTableColumn Header="{Binding SongsPageTitle}" Width="*" TextWrapping="Wrap" SortBinding="{Binding Name}">
+                    <arc:DataTableColumn.CellTemplate>
+                        <DataTemplate x:DataType="models:Song">
+                            <Border Background="Transparent"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    Padding="8,5"
+                                    CornerRadius="{arc:ArcDesignTokenResource RadiusControl}"
+                                     behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}"
+                                    ContextRequested="OnSongRowContextRequested">
+                                <Grid Background="Transparent" HorizontalAlignment="Stretch" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalAlignment="Stretch">
+                                    <arc:Button Grid.Column="0"
+                                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}"
+                                                CommandParameter="{Binding}"
+                                                Variant="Secondary"
+                                                Size="Small"
+                                                IsEnabled="{Binding !IsUnavailable}"
+                                                AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).SongAddToQueueText}"
+                                                ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).SongAddToQueueText}">
+                                        <lucide:LucideIcon Kind="Plus" Size="16" />
+                                    </arc:Button>
+
+                                    <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Classes="songName" Classes.removed="{Binding IsRemoved}" HorizontalAlignment="Stretch" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" TextWrapping="Wrap" />
+                                            <Border Background="{arc:ArcDesignTokenResource AccentSubtle}" CornerRadius="{arc:ArcDesignTokenResource RadiusPill}" Padding="7,2" VerticalAlignment="Center" IsVisible="{Binding IsNew}">
+                                                <TextBlock Text="NEW" FontSize="9" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource AccentStrong}" />
+                                            </Border>
+                                            <Border Background="{arc:ArcDesignTokenResource SurfaceMuted}" CornerRadius="{arc:ArcDesignTokenResource RadiusPill}" Padding="7,2" VerticalAlignment="Center" IsVisible="{Binding IsRemoved}">
+                                                <TextBlock Text="REMOVED" FontSize="9" FontWeight="Bold" Foreground="{arc:ArcDesignTokenResource TextSecondary}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding ArtistDisplay}" HorizontalAlignment="Stretch" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <arc:Button Grid.Column="2"
+                                                Click="OnSongMenuClick"
+                                                Variant="Ghost"
+                                                Size="Small"
+                                                AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).SongActionsText}"
+                                                ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).SongActionsText}">
+                                        <lucide:LucideIcon Kind="MoreHorizontal" Size="18" />
+                                    </arc:Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </arc:DataTableColumn.CellTemplate>
+                </arc:DataTableColumn>
+            </arc:Table.Columns>
+        </controls:ArcTable>
+    </Grid>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.songName.removed">
+            <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextMuted}" />
+            <Setter Property="Opacity" Value="0.65" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

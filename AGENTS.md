@@ -21,7 +21,7 @@ MSR Player 是一个基于 Avalonia UI 的跨平台桌面音乐播放器，用�
 
 ### 核心框架
 - **运行时**: .NET 10
-- **UI框架**: Avalonia UI 12
+- **UI框架**: Avalonia UI 12.2.1+ / TKCode.Arc 1.3.5
 - **MVVM框架**: CommunityToolkit.Mvvm 8.4.2
 - **音频引擎**: NAudio 2.3.0
 
@@ -52,19 +52,27 @@ MsrPlayer/
 │   ├── ConfigService.cs         # 配置持久化
 │   ├── LyricService.cs          # 歌词解析
 │   ├── PlaylistService.cs       # 播放队列持久化
-│   └── UpdateService.cs         # Velopack 自动更新
+│   ├── UpdateService.cs         # Velopack 自动更新
+│   └── AppearanceService.cs     # AppTheme → ArcAppearance
 │
 ├── ViewModels/          # MVVM ViewModel层
 │   ├── ViewModelBase.cs             # MVVM基类
-│   └── MainWindowViewModel.cs       # 主窗口ViewModel（后续按功能拆分）
+│   ├── MainWindowViewModel.cs       # 主逻辑与业务协调
+│   └── MainWindowViewModel.Navigation.cs # 导航与本地化 UI 状态
 │
 ├── Views/               # Avalonia UI视图层
-│   ├── MainWindow.axaml            # 主窗口XAML
-│   └── MainWindow.axaml.cs         # 主窗口代码后台
+│   ├── MainWindow.axaml(.cs)       # ArcWindow 外壳
+│   ├── Pages/                      # 歌曲 / 队列 / 歌单 / 正在播放 / 设置
+│   ├── Components/                 # 侧栏 / 播放栏 / 歌词面板
+│   ├── Controls/ArcTable.cs        # Table 横向滚动适配
+│   ├── Controls/ResizeHandle.axaml(.cs) # 侧栏 / 歌词面板拖动分隔条
+│   ├── Behaviors/DoubleTapBehavior.cs # DoubleTapped → ICommand
+│   ├── Styles/TrayMenuTheme.axaml  # Windows 托盘右键菜单主题
+│   └── Styles/ToolTipTheme.axaml   # ToolTip 背景 / 边框主题
 │
 ├── Program.cs                # 程序入口（含单实例保护）
 ├── SingleInstanceManager.cs  # 单实例检测与唤醒（Mutex + NamedPipe）
-├── App.axaml                 # 应用资源：主题调色板（ThemeDictionaries）
+├── App.axaml                 # 应用资源与数据模板（主题由 UseArcControls 提供）
 └── App.axaml.cs              # 应用程序入口与依赖注入配置
 ```
 
@@ -166,29 +174,42 @@ services.AddSingleton<MainWindowViewModel>();
 
 ## UI设计规范
 
-### 主题色与配色
-- 所有颜色定义在 `App.axaml` 的 `ThemeDictionaries`（`Dark` / `Light` 两套调色板），视图只引用 `{DynamicResource ...}` 语义键，**禁止在视图中硬编码颜色**；
-- 常用语义键：`AppBackground` / `SurfaceBackground` / `TextPrimary` / `TextSecondary` / `TextMuted` / `Accent` / `HoverBackground` / `ControlBorder` / `Danger`；
-- 深色主题主色 `#1DB954`；浅色主题主色 `#148a3e`（白底可读性）；
-- 主题模式 `AppTheme`（`System` / `Light` / `Dark`）存于 `config.json` 的 `Theme`，界面底部主题按钮循环切换；
-- 新增配色方案：`App.axaml` 增加 ThemeDictionary 变体 + `AppTheme` 加枚举值，视图无需改动。
-
-### 列表项样式
-```xml
-<!-- 默认状态 -->
-Background="Transparent"
-BorderBrush="Transparent"
-
-<!-- 悬停状态 -->
-Background="{DynamicResource HoverBackground}"
-BorderBrush="{DynamicResource Accent}"
-```
+### 技术栈与主题
+- UI 使用 Avalonia 12.2.1+ 与 `TKCode.Arc` 1.3.5；图标使用 `TKCode.Arc.Icons.Lucide`，字体使用 Inter + Arc Fonts，并保留 Microsoft YaHei UI 中文回退。
+- 所有颜色、圆角、间距和字体令牌统一引用 `{arc:ArcDesignTokenResource ...}`；**禁止在视图中硬编码颜色**。
+- 品牌强调色 seed 为 `#1DB954`，由 Arc 主题生成明暗色阶；`AppTheme`（`System` / `Light` / `Dark`）仍存于 `config.json` 的 `Theme`。
+- `AppearanceService` 负责 `AppTheme → ArcAppearance` 映射与 `ArcTheme.Apply`；`LocalizationService.LanguageChanged` 同步到 `ArcLanguage.Set`。
+- `App.axaml` 不再维护自定义 ThemeDictionary；`FluentTheme` 与 `Avalonia.Themes.Fluent` 包已完全移除。Arc 控件主题由 `UseArcControls()` 提供，Windows 托盘右键菜单由 `Styles/TrayMenuTheme.axaml` 提供。
 
 ### 布局结构
 ```
-[歌曲列表] | [播放控制] | [播放列表]
-   4/10    |    3/10    |    3/10
+┌──────────────────────────────────────────────────────────────┐
+│ ArcWindow + TitleBar                                          │
+├───────────────┬───────────────────────────────────┬──────────┤
+│ 左侧导航 224px │ 主内容（歌曲/队列/歌单/正在播放/设置） │ 正在播放 │
+│               │                                   │ 320px    │
+├───────────────┴───────────────────────────────────┴──────────┤
+│ 底部播放栏 88px                                               │
+└──────────────────────────────────────────────────────────────┘
 ```
+- 默认窗口 `1240×780`，最小 `960×640`；窗口宽度 `<1180px` 时自动收起右侧正在播放面板。
+- 侧栏默认 `224px`，可拖动范围 `180–360px`；右侧正在播放/歌词面板默认 `320px`，可拖动范围 `260–520px`。
+- 歌曲、队列、歌单列表使用 `arc:Table`（应用内 `ArcTable` 禁用横向滚动）；行操作以按钮、右键、双击为准，不依赖持久选中行。
+- 行内显示文字的 StackPanel 拉伸到整列，Border 同时作为整行回退命中区；双击通过 `DoubleTapBehavior.DoubleTapCommand` 绑定到 ViewModel 的 `RelayCommand`，不在代码后台执行业务。
+- 侧栏歌单使用 Arc `TreeView` 扁平列表，选择仍由 `PlaylistLibrary.SelectedPlaylist` 驱动；`ItemInvoked` 保证重复点击已选歌单也能切换页面。
+- 设置页与歌词面板使用 `arc:ScrollArea`，不要再引入裸 `ListBox` / `ScrollViewer`。
+- 底部播放栏使用 Arc `Slider`；Seek 通过 `BeginUserSeek` / `EndUserSeek` 与 `ValueCommitted` 配合。
+
+### 组件与页面
+- `Views/Pages`：`SongsPage`、`QueuePage`、`PlaylistPage`、`NowPlayingPage`、`SettingsPage`。
+- `Views/Components`：`AppSidebar`、`PlayerBar`、`NowPlayingPanel`。
+- `Views/Controls/ArcTable.cs`：Arc Table 的应用内适配器。
+- `Views/Controls/ResizeHandle.axaml(.cs)`：侧栏与正在播放面板的拖动分隔条。
+- 设置是主内容页面，不弹出独立窗口；使用 Card + Select + Input + Progress，并通过侧栏/标题栏入口切换。
+- 歌曲库行右键包含立即播放、加入队列、添加到歌单与新建歌单，不提供清空曲库。
+- 播放队列行右键包含立即播放、更新缓存、添加到歌单、从队列移除与清空播放队列；队列表头/空白区域也提供清空播放队列。
+- 歌单行右键包含立即播放、从歌单移除与清空当前歌单；歌单表头/空白区域也提供清空当前歌单。清空不删除歌单本身或曲库数据。
+- Avalonia 12 的托盘图标必须注册到 `TrayIcon.GetIcons(this)` 返回的应用级集合；仅 `new TrayIcon()` 不会创建系统图标。
 
 ## 配置管理
 
@@ -309,7 +330,12 @@ partial void OnPropertyNameChanged(string value)
 
 ## 已知限制
 
-1. **平台限制**: NAudio 主要支持 Windows，Linux/macOS 需要替换音频库
+1. **平台限制**: NAudio 使用 `MediaFoundationReader` / `WaveOutEvent`，音频播放仅 Windows；Linux/macOS 需要替换 `IAudioPlayer` 实现
+2. **发布更新**: 当前 CI、RID、MSI 和更新 feed 仅覆盖 Windows x64 / ARM64
+3. **托盘**: Linux 依赖 StatusNotifierItem / AppIndicator；Windows 托盘菜单由 `Styles/TrayMenuTheme.axaml` 提供主题
+4. **字体**: Inter / Arc Fonts 跨平台，Microsoft YaHei 与 Segoe UI 回退仅 Windows；非 Windows 中文观感待实测
+
+完整审计见 [docs/platform-support.md](docs/platform-support.md)。
 
 ## 扩展建议
 

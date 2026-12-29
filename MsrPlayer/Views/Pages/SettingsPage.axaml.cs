@@ -3,21 +3,13 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using MsrPlayer.ViewModels;
 
-namespace MsrPlayer.Views;
+namespace MsrPlayer.Views.Pages;
 
-public partial class SettingsWindow : Window
+public partial class SettingsPage : UserControl
 {
-    public SettingsWindow()
+    public SettingsPage()
     {
         InitializeComponent();
-
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is SettingsViewModel viewModel)
-            {
-                viewModel.RequestClose += (_, _) => Close();
-            }
-        };
     }
 
     private async void OnBrowseCacheClicked(object? sender, RoutedEventArgs e)
@@ -27,7 +19,13 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storageProvider == null)
+        {
+            return;
+        }
+
+        var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = viewModel.CacheDirectoryLabel,
             AllowMultiple = false

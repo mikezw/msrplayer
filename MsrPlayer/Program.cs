@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Media;
 using System;
+using TKCode.Arc;
+using TKCode.Arc.Fonts;
+using TKCode.Arc.Localization;
 using Velopack;
 
 namespace MsrPlayer;
@@ -35,6 +38,12 @@ sealed class Program
             .WithDeveloperTools()
 #endif
             .WithInterFont()
+            .WithArcFonts()
+            .UseArc(arc => arc
+                .UseLanguages(LanguageTags.EnUS, [LanguageTags.EnUS, LanguageTags.ZhCN])
+                .UseArcControls()
+                .WithTheme(t => t.Appearance(ArcAppearance.System)
+                    .Accent(Color.Parse("#1DB954"))))
             // Inter has no CJK glyphs, so Chinese text fell back to whatever the
             // platform picked and mixed badly with the Latin text. Use the
             // platform-native UI fonts instead: Segoe UI for Latin, Microsoft

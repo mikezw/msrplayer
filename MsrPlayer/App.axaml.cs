@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MsrPlayer.Services;
 using MsrPlayer.ViewModels;
 using MsrPlayer.Views;
+using TKCode.Arc.Localization;
 
 namespace MsrPlayer;
 
@@ -53,6 +54,14 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        var settings = _services!.GetRequiredService<SettingsService>();
+        AppearanceService.Apply(settings.Value.Theme);
+
+        var localization = _services!.GetRequiredService<ILocalizationService>();
+        ArcLanguage.Set(LanguageTagsFor(localization.CurrentCulture.Name));
+        localization.LanguageChanged += (_, _) => Dispatcher.UIThread.Post(
+            () => ArcLanguage.Set(LanguageTagsFor(localization.CurrentCulture.Name)));
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _mainWindow = new MainWindow
@@ -74,6 +83,9 @@ public partial class App : Application
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    internal static LanguageTag LanguageTagsFor(string cultureName) =>
+        cultureName.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? LanguageTags.ZhCN : LanguageTags.EnUS;
 
     private void LoadAppIcon()
     {
@@ -110,10 +122,20 @@ public partial class App : Application
                 _trayIcon = new TrayIcon
                 {
                     Icon = _appIcon,
-                    ToolTipText = "Monster Siren Player",
-                    Menu = menu
+                    ToolTipText = "Monster Siren Player"
                 };
 
+                // Avalonia 12 creates the native tray implementation only when
+                // the icon is registered in the application-level collection.
+                var trayIcons = TrayIcon.GetIcons(this);
+                if (trayIcons == null)
+                {
+                    trayIcons = new TrayIcons();
+                    TrayIcon.SetIcons(this, trayIcons);
+                }
+
+                trayIcons.Add(_trayIcon);
+                _trayIcon.Menu = menu;
                 _trayIcon.Clicked += (_, _) => ShowWindow();
 
                 var localizationService = _services!.GetRequiredService<ILocalizationService>();
@@ -223,7 +245,13 @@ public partial class App : Application
                 _mainWindow.Closing -= OnMainWindowClosing;
             }
 
-            _trayIcon?.Dispose();
+            if (_trayIcon != null)
+            {
+                TrayIcon.GetIcons(this)?.Remove(_trayIcon);
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+
             desktop.Shutdown();
         }
     }

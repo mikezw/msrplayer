@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="https://github.com/AIDotNet/TKCode.Arc/lucide"
+             xmlns:vm="using:MsrPlayer.ViewModels"
+             xmlns:models="using:MsrPlayer.Models"
+             xmlns:controls="using:MsrPlayer.Views.Controls"
+             xmlns:behaviors="using:MsrPlayer.Views.Behaviors"
+             x:Class="MsrPlayer.Views.Pages.QueuePage"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="24,20">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="{Binding QueuePageTitle}" FontSize="24" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" />
+                <TextBlock Text="{Binding QueueCountText}" FontSize="12" Foreground="{arc:ArcDesignTokenResource TextMuted}" />
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding PlaylistHint}" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" VerticalAlignment="Center" />
+        </Grid>
+
+        <controls:ArcTable Grid.Row="1"
+                   x:Name="QueueTable"
+                   ItemsSource="{Binding Playlist}"
+                   IsSelectable="False"
+                   IsStriped="True"
+                   Caption="{Binding QueuePageTitle}"
+                   EmptyMessage="{Binding QueueEmptyText}"
+                   ItemNameOne="song"
+                   ItemNameOther="songs"
+                   ContextRequested="OnQueueTableContextRequested"
+                   Background="{arc:ArcDesignTokenResource Surface}"
+                   BorderBrush="{arc:ArcDesignTokenResource BorderSubtle}"
+                   BorderThickness="{arc:ArcDesignTokenResource EdgeThickness}"
+                   CornerRadius="{arc:ArcDesignTokenResource RadiusPanel}">
+            <arc:Table.Columns>
+                <arc:DataTableColumn Header="{Binding QueuePageTitle}" Width="*" TextWrapping="Wrap" IsSortable="False">
+                    <arc:DataTableColumn.CellTemplate>
+                        <DataTemplate x:DataType="models:PlaylistItem">
+                            <Border Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="8,5" CornerRadius="{arc:ArcDesignTokenResource RadiusControl}" Classes="queueRow" Classes.playing="{Binding IsPlaying}" behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlayItemCommand}" ContextRequested="OnQueueRowContextRequested">
+                                <Grid Background="Transparent" HorizontalAlignment="Stretch" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Stretch">
+                                    <lucide:LucideIcon Grid.Column="0" Kind="AudioLines" Size="16" Foreground="{arc:ArcDesignTokenResource AccentStrong}" IsVisible="{Binding IsPlaying}" />
+                                    <StackPanel Grid.Column="1" Spacing="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" behaviors:DoubleTapBehavior.DoubleTapCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlayItemCommand}">
+                                        <TextBlock Text="{Binding Name}" HorizontalAlignment="Stretch" FontWeight="Medium" Foreground="{arc:ArcDesignTokenResource Foreground}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Artist}" HorizontalAlignment="Stretch" FontSize="11" Foreground="{arc:ArcDesignTokenResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Width="24" Height="24" CornerRadius="12" Background="{arc:ArcDesignTokenResource AccentSubtle}" IsVisible="{Binding IsCached}" ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).CachedText}">
+                                        <lucide:LucideIcon Kind="Check" Size="13" Foreground="{arc:ArcDesignTokenResource AccentStrong}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <arc:Button Grid.Column="3" Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateCacheCommand}" CommandParameter="{Binding}" Variant="Ghost" Size="Small" AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).QueueUpdateCacheText}" ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).QueueUpdateCacheText}">
+                                        <lucide:LucideIcon Kind="RefreshCw" Size="15" />
+                                    </arc:Button>
+                                    <arc:Button Grid.Column="4" Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).RemoveItemCommand}" CommandParameter="{Binding}" Variant="Ghost" Size="Small" AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).QueueRemoveText}" ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).QueueRemoveText}">
+                                        <lucide:LucideIcon Kind="X" Size="16" />
+                                    </arc:Button>
+                                    <arc:Button Grid.Column="5" Click="OnQueueMenuClick" Variant="Ghost" Size="Small" AutomationProperties.Name="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).MenuAddToPlaylistText}" ToolTip.Tip="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).MenuAddToPlaylistText}">
+                                        <lucide:LucideIcon Kind="MoreHorizontal" Size="17" />
+                                    </arc:Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </arc:DataTableColumn.CellTemplate>
+                </arc:DataTableColumn>
+            </arc:Table.Columns>
+        </controls:ArcTable>
+    </Grid>
+
+    <UserControl.Styles>
+        <Style Selector="Border.queueRow.playing">
+            <Setter Property="Background" Value="{arc:ArcDesignTokenResource AccentSubtle}" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>
